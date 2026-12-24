@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="102" viewBox="0 0 1440 102">
+  <title>海湾归帆</title>
+  <defs>
+    <linearGradient id="tide">
+      <stop stop-color="#356cbd"/><stop offset=".37" stop-color="#56c1e9"/>
+      <stop offset=".7" stop-color="#7acbe4"/><stop offset="1" stop-color="#265593"/>
+    </linearGradient>
+    <clipPath id="edge"><rect width="1440" height="102" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <path fill="#95c3ed" opacity=".64" d="M0 31Q192 97 404 60T816 59T1171 53Q1320 17 1440 29V102H0Z"/>
+    <path fill="url(#tide)" d="M0 62Q157 34 327 67T734 72T1056 49Q1278 61 1440 21V102H0Z"/>
+    <g stroke="#467aae" stroke-width="3" fill="none" stroke-linecap="round">
+      <path d="M804 20Q814 20 818 26Q823 19 832 19M849 30Q854 29 859 34Q863 29 869 29"/>
+    </g>
+    <path stroke="#184473" stroke-width="3.5" d="M990 5V63"/>
+    <path fill="#409ee0" d="M985 13Q958 33 950 57H985Z"/>
+    <path fill="#afedff" d="M985 26L950 57H985Z"/>
+    <path fill="#ffae61" d="M995 17L1023 56H995Z"/>
+    <path fill="#ffe6ac" d="M995 30L1023 56H995Z"/>
+    <path fill="#15396c" d="M941 61H1031L1017 70H959Z"/>
+    <path stroke="#cbf4ff" stroke-width="2" d="M911 74H1049M953 79H1006M1080 59H1157M843 70H880M306 72H417M944 84H973"/>
+    <path fill="#215895" d="M0 59Q132 103 346 84T713 88T1160 75T1440 49V102H0Z"/>
+    <path fill="#123468" d="M0 67Q135 99 335 95T746 97T1107 93Q1241 68 1440 75V102H0Z"/>
+  </g>
+</svg>

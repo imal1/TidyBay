@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <title>隐藏文件管理</title>
+  <defs>
+    <linearGradient id="tile" x1=".15" y1="0" x2=".65" y2="1">
+      <stop stop-color="#b59afb"/><stop offset="1" stop-color="#6646ec"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="70" height="70" rx="18" fill="url(#tile)"/>
+  <path d="M1 48C24 41 38 62 71 42V49Q71 71 50 71H22Q1 71 1 50Z" fill="white" fill-opacity=".1"/>
+  <g>
+    <path d="M13 25Q13 19 19 19H29L35 25H53Q59 25 59 31V49Q59 55 53 55H19Q13 55 13 49Z" stroke="white" stroke-width="3.5" stroke-linejoin="round" fill="white" fill-opacity=".13"/>
+    <path d="M20 40C28 27 44 27 52 40C44 53 28 53 20 40Z" fill="white"/>
+    <circle cx="36" cy="40" r="6.5" fill="#8063ee"/><circle cx="38" cy="38" r="2.2" fill="white"/>
+  </g>
+</svg>

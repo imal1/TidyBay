@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <title>应用卸载</title>
+  <defs>
+    <linearGradient id="tile" x1=".15" y1="0" x2=".65" y2="1">
+      <stop stop-color="#70d4ff"/><stop offset="1" stop-color="#1666f8"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="70" height="70" rx="18" fill="url(#tile)"/>
+  <path d="M1 48C24 41 38 62 71 42V49Q71 71 50 71H22Q1 71 1 50Z" fill="white" fill-opacity=".1"/>
+  <g>
+    <rect x="14" y="18" width="44" height="36" rx="7" fill="white" fill-opacity=".16" stroke="white" stroke-width="3.5"/>
+    <path d="M15 29H57" stroke="white" stroke-width="3"/>
+    <circle cx="21" cy="23.5" r="1.55" fill="white"/><circle cx="26.5" cy="23.5" r="1.55" fill="white"/>
+    <path d="M23 40L28 45L37 36" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="51" cy="50" r="11.5" fill="#276deb" stroke="white" stroke-width="3.2"/>
+    <path d="M46 50H56" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>

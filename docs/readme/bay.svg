@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 436" width="1440" height="436" role="img" aria-labelledby="title desc">
+  <title id="title">TidyBay</title>
+  <desc id="desc">折纸 T 图标旁，一艘白帆船驶过海湾。旭日图的扇环在远山上方升起，岸边的灯塔亮着灯。</desc>
+  <defs>
+    <clipPath id="edge"><rect width="1440" height="436" rx="32"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#163c80"/><stop offset=".38" stop-color="#4399cd"/>
+      <stop offset=".7" stop-color="#95dfed"/><stop offset="1" stop-color="#ffe8b2"/>
+    </linearGradient>
+    <radialGradient id="dawn" cx=".74" cy=".9" r=".45" gradientTransform="translate(0 -1.44) scale(1 2.6)">
+      <stop stop-color="#fff4c5"/><stop offset=".22" stop-color="#ffdcab"/>
+      <stop offset=".48" stop-color="#f9c9b6" stop-opacity=".5"/><stop offset="1" stop-color="#4fc7e8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bay" x2=".18" y2="1">
+      <stop stop-color="#8cdaef"/><stop offset=".35" stop-color="#338fcd"/><stop offset="1" stop-color="#105094"/>
+    </linearGradient>
+    <linearGradient id="deep">
+      <stop stop-color="#091f49"/><stop offset=".39" stop-color="#0b3269" stop-opacity=".96"/>
+      <stop offset=".71" stop-color="#103c74" stop-opacity=".63"/><stop offset="1" stop-color="#153d6b" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fffef2"/><stop offset="1" stop-color="#ffe6a1"/>
+    </linearGradient>
+    <linearGradient id="wake" x2="0" y2="1">
+      <stop stop-color="#ffefb5"/><stop offset="1" stop-color="#ffcb82" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="haze">
+      <stop stop-color="#d9f7ff" stop-opacity="0"/><stop offset="1" stop-color="#fffce2"/>
+    </linearGradient>
+    <linearGradient id="cliff" x2=".2" y2="1">
+      <stop stop-color="#163869"/><stop offset="1" stop-color="#0c2958"/>
+    </linearGradient>
+    <linearGradient id="sail" x2="1" y2=".8">
+      <stop stop-color="#ecffff"/><stop offset="1" stop-color="#93e4ff"/>
+    </linearGradient>
+    <path id="spark" d="M0-13Q1-1 12 0Q1 1 0 13Q-1 1-12 0Q-1-1 0-13"/>
+    <path id="gull" d="M-14 0Q-6-2 0 5Q4-3 14-4" fill="none" stroke-linecap="round"/>
+    <path id="pine" d="M0-42L-6-25H-3L-10-13H-6L-14 0H13L6-13H10L3-25H6Z"/>
+    <path id="tile" d="M390 100H634C740 100 793 100 849 138C865 149 875 159 886 175C924 231 924 284 924 390V634C924 740 924 793 886 849C875 865 865 875 849 886C793 924 740 924 634 924H390C284 924 231 924 175 886C159 875 149 865 138 849C100 793 100 740 100 634V390C100 284 100 231 138 175C149 159 159 149 175 138C231 100 284 100 390 100Z"/>
+    <clipPath id="mask"><use xlink:href="#tile"/></clipPath>
+    <linearGradient id="tileBlue" x1=".15" x2=".64" y2="1">
+      <stop stop-color="#99c5ef"/><stop offset=".51" stop-color="#578ccf"/><stop offset="1" stop-color="#4d7abd"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" x2=".3" y2="1">
+      <stop stop-color="#cbe7ff"/><stop offset="1" stop-color="#f5fbff"/>
+    </linearGradient>
+    <linearGradient id="glow" x2=".9" y2=".8">
+      <stop stop-color="#bdeaff"/><stop offset="1" stop-color="#e8ffff" stop-opacity=".2"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#edge)">
+    <path fill="url(#sky)" d="M0 0H1440V288H0Z"/>
+    <path fill="url(#dawn)" d="M0 0H1440V282H0Z"/>
+    <!-- The sunrise follows the concentric sectors of the disk view. -->
+    <g transform="translate(1066 246)" fill="none" stroke="#fff4cb">
+      <circle r="241" stroke-width="1.5" opacity=".28"/>
+      <circle r="225" stroke-width="4" stroke-dasharray="2 12.137" opacity=".38"/>
+      <circle r="199" stroke-width="25" stroke-dasharray="120 6 36 6 88 6 130 6 58 6 169 7" opacity=".15" transform="rotate(167)"/>
+      <circle r="162" stroke-width="34" stroke-dasharray="154 6 95 6 20 6 68 6 145 6" opacity=".23" transform="rotate(178)"/>
+      <circle r="122" stroke-width="34" stroke-dasharray="190 6 84 6 108 6" opacity=".4" transform="rotate(168)"/>
+      <circle r="91" stroke-width="16" opacity=".5"/>
+      <circle r="78" fill="url(#sun)" stroke="none"/>
+    </g>
+    <path d="M658 168Q704 163 722 153Q740 151 745 158Q780 151 839 166L920 173L758 171Z" fill="#f5fbfa" opacity=".32"/>
+    <path d="M1167 150Q1218 142 1256 143L1302 145L1342 142L1256 151Z" fill="#fff6d4" opacity=".43"/>
+    <path d="M1193 186H953L998 181L1091 182Z" fill="#fffadd" opacity=".54"/>
+    <path d="M902 201H1141L996 195Z" fill="#ffe7b9" opacity=".7"/>
+    <g stroke="#194979" stroke-width="2.6">
+      <use xlink:href="#gull" transform="translate(812 103) rotate(-8) scale(1.15)"/>
+      <use xlink:href="#gull" transform="translate(860 85) rotate(7) scale(.74)"/>
+      <use xlink:href="#gull" transform="translate(852 122) rotate(12) scale(.56)"/>
+    </g>
+    <!-- Layered coast and water -->
+    <path fill="#6795b2" d="M530 251L680 177L786 194L841 183L905 217L955 209L1011 232L1066 238L1113 224L1135 225L1184 199L1254 217L1363 143L1440 119V302H530Z"/>
+    <path fill="#457da7" d="M560 215L659 186L725 155L773 180L803 205L865 214L904 239L954 250L1010 255L1049 268H536ZM1090 265L1140 247L1172 232L1195 237L1234 218L1301 202L1330 184L1392 184L1440 150V291H1090Z"/>
+    <path fill="#225f92" d="M580 160L657 185L722 203L758 229L791 233L847 254L891 256L921 268L986 277H580ZM1147 275L1212 253L1251 247L1279 234L1318 235L1390 208L1440 210V284H1147Z"/>
+    <path fill="url(#bay)" d="M0 272H1440V436H0Z"/>
+    <path fill="url(#wake)" opacity=".88" d="M991 272H1142L1110 276L1150 280L1102 283L1115 288L1087 291L1152 296L1077 299L1121 307L1079 311L1131 317L1069 322L1119 333L1072 336L1094 343L1060 357L1059 409L1039 360L1020 349L1051 342L1003 335L1034 331L992 322L1036 318L1016 312L1053 306L989 301L1042 296L979 290L1023 287L988 283L1012 277Z"/>
+    <g stroke="#e1faff" stroke-linecap="round" fill="none">
+      <path opacity=".66" stroke-width="2" d="M879 277H1014M943 283H987M1075 284H1210M847 297H969M1145 300H1186M1005 303H1090M970 311H1015M1203 327H1359M1014 328H1075M1054 342H1111M1118 342H1136M1078 357H1166M1054 369H1075"/>
+      <path opacity=".42" stroke-width="3" d="M745 300H818M959 344H1020M808 319H940M885 329H937M910 362H990M1115 384H1217M1096 384H1103M1183 345H1285"/>
+    </g>
+    <path fill="#174881" d="M0 123L489 140L590 181L657 197L748 246L792 256L831 281L901 293L767 297L707 314H0Z"/>
+    <path fill="#123b73" d="M0 205H521L641 242L691 275L735 284L779 319L865 335L640 349H0Z"/>
+    <path fill="url(#deep)" d="M0 0H958V436H0Z"/>
+    <!-- Lighthouse and the layered headland -->
+    <path fill="#1e5786" d="M1148 309L1191 298L1239 279L1300 278L1429 232L1440 238V321Z"/>
+    <path fill="url(#haze)" d="M1295 171L1086 206L1060 183L1295 166Z" opacity=".77"/>
+    <g transform="translate(1299 171)">
+      <path fill="#fff8dd" d="M-10 11H10L20 99H-20Z"/>
+      <path fill="#90c6de" d="M0 11H11L20 99H5Z"/>
+      <path fill="#22446c" d="M-10-12H10V8H-10Z"/>
+      <path fill="#ffda72" d="M-7-9H6V5H-7Z"/>
+      <path fill="#fffacc" d="M-7-9H0V5H-7Z"/>
+      <path fill="#e57253" d="M-16-11L0-23L16-11Z"/>
+      <path stroke="#132e51" stroke-width="2" d="M0-20V-30M-15 5V-3H15V5"/>
+      <path d="M-17 5H17V12H-17Z" fill="#173b67"/>
+      <path fill="#e6714e" d="M-13 40L12 29L14 53L-16 63Z"/>
+      <path fill="#19365c" d="M-7 23H-3V32H-7ZM-6 72H-1V82H-6Z"/>
+      <path fill="#c3def2" d="M14 70H51V93H14Z"/>
+      <path fill="#edf7ff" d="M14 70L25 58L36 70V93H14Z"/>
+      <path fill="#bc5548" d="M24 57H44L56 70H34Z"/>
+      <path stroke="#153c69" stroke-width="4" d="M24 76V84M43 77V84"/>
+    </g>
+    <path fill="url(#cliff)" d="M1160 316L1206 298L1226 272L1253 263L1272 255L1311 257L1324 254L1363 254L1383 234L1416 226L1440 198V334L1297 327Z"/>
+    <path fill="#34689b" d="M1226 272L1251 287L1268 281L1295 303L1272 255L1253 263ZM1206 298L1226 272L1213 304L1185 313Z"/>
+    <g fill="#103563">
+      <use xlink:href="#pine" transform="translate(1364 259) scale(.8)"/>
+      <use xlink:href="#pine" transform="translate(1387 249) scale(1.5)"/>
+      <use xlink:href="#pine" transform="translate(1410 249) scale(1.95)"/>
+      <use xlink:href="#pine" transform="translate(1435 233) scale(2.25)"/>
+      <use xlink:href="#pine" transform="translate(1261 267) scale(.64)"/>
+    </g>
+    <path fill="#0d2d58" d="M1401 291L1440 274V436H1054L1144 412L1217 391L1297 344L1367 338Z"/>
+    <path fill="#174379" d="M1297 344L1353 357L1367 338L1401 291L1326 326ZM1144 412L1217 391L1275 390L1297 344L1210 374Z"/>
+    <!-- Overlapping triangular sails echo the folded T. -->
+    <g transform="translate(989 327)">
+      <path d="M3-104V-5" stroke="#1c416c" stroke-width="2.5"/>
+      <path fill="#ff9b59" d="M5-103L28-96L5-90Z"/>
+      <path fill="#fffef2" d="M-1-97Q-42-54-54-18L-1-20Z"/>
+      <path fill="url(#sail)" d="M-54-18L-1-20L-1-58Z"/>
+      <path fill="#fff1cc" d="M8-85L53-18H8Z"/>
+      <path fill="#ffb36c" d="M8-85L53-18L27-37Z"/>
+      <path fill="#102e56" d="M-65-11H64L42 3H-49Z"/>
+      <path fill="#fef8e8" d="M-65-11H64L57-6H-60Z"/>
+      <path stroke="#e6fcff" stroke-linecap="round" fill="none" d="M-101 4H70M-120 9H-24M21 10H47"/>
+      <path fill="#e7f8ff" opacity=".35" d="M-29 10H17L-4 14L21 21H-3L4 32L-29 26L-12 21L-32 18L-21 15Z"/>
+    </g>
+    <path fill="#092451" opacity=".73" d="M0 364Q233 308 491 381T949 407L1103 436H0Z"/>
+    <path fill="#071d42" d="M0 399Q139 369 316 400T719 398Q889 372 1070 426L1158 436H0Z"/>
+    <path d="M490 417Q648 397 729 387T914 384M576 426Q737 410 859 422" stroke="#4595dc" stroke-width="1.4" opacity=".46" fill="none"/>
+    <g fill="#cbf0ff">
+      <use xlink:href="#spark" transform="translate(667 94) scale(.86)"/>
+      <use xlink:href="#spark" transform="translate(713 133) scale(.35)"/>
+      <use xlink:href="#spark" transform="translate(93 68) scale(.48)"/>
+      <use xlink:href="#spark" transform="translate(340 64) scale(.3)"/>
+      <circle cx="240" cy="84" r="1.8"/><circle cx="584" cy="53" r="2.1"/>
+      <circle cx="616" cy="123" r="1.8"/><circle cx="792" cy="36" r="1.6"/>
+      <circle cx="764" cy="181" r="2.1"/><circle cx="1374" cy="73" r="2.5"/>
+      <circle cx="496" cy="92" r="1.5"/><circle cx="1163" cy="80" r="2"/>
+    </g>
+    <!-- Vector mark based on the project's Icon Composer artwork. -->
+    <g transform="translate(65 125) scale(.182)">
+      <use xlink:href="#tile" fill="#071f46" opacity=".45" transform="translate(0 29)"/>
+      <use xlink:href="#tile" fill="url(#tileBlue)"/>
+      <g clip-path="url(#mask)">
+        <path fill="#a7cdfa" opacity=".42" d="M51 597C259 563 367 785 613 793C764 798 873 742 973 622L979 995H44Z"/>
+        <path fill="#c9e2ff" opacity=".28" d="M50 749C275 903 436 891 667 773C805 703 886 703 969 725L977 962H41Z"/>
+      </g>
+      <use xlink:href="#tile" stroke="url(#glow)" stroke-width="8" fill="none"/>
+      <path fill="url(#fold)" d="M420 378H586V647Q586 666 572 680L450 792Q420 819 420 778Z"/>
+      <path fill="#86baf5" d="M420 422H586V590Z"/>
+      <path fill="#fff" d="M239 399L332 296Q346 280 371 280H766Q799 280 777 306L683 411Q667 429 645 429H254Q214 429 239 399Z"/>
+      <path fill="#fff" d="M711 484Q723 540 779 552Q723 564 711 620Q699 564 643 552Q699 540 711 484Z"/>
+    </g>
+    <text x="272" y="258" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="130" letter-spacing="-5" fill="white">TidyBay</text>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <title>缓存清理</title>
+  <defs>
+    <linearGradient id="tile" x1=".15" y1="0" x2=".65" y2="1">
+      <stop stop-color="#ffca5d"/><stop offset="1" stop-color="#fc6835"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="70" height="70" rx="18" fill="url(#tile)"/>
+  <path d="M1 48C24 41 38 62 71 42V49Q71 71 50 71H22Q1 71 1 50Z" fill="white" fill-opacity=".1"/>
+  <g>
+    <path d="M14 42L27 29L46 48L38 56H26L14 44Z" fill="white" fill-opacity=".45"/>
+    <path d="M26 56L15 45Q12 42 15 39L36 18Q39 15 42 18L55 31Q58 34 55 37L36 56H26Z" stroke="white" fill="none" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M25 30L45 50M27 56H58" stroke="white" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M54 10Q55 17 62 18Q55 19 54 26Q53 19 46 18Q53 17 54 10ZM19 16Q20 21 25 22Q20 23 19 28Q18 23 13 22Q18 21 19 16Z" fill="white"/>
+  </g>
+</svg>
