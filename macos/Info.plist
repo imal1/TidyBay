@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.mac.tidybay</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleVersion</key><string>7</string>
+    <key>CFBundleShortVersionString</key><string>0.5.0</string>
+    <key>SUFeedURL</key><string>https://github.com/imal1/TidyBay/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>aY0yMQIky+RXYNGk/25IeWjoB7tUKr9o8nA4TLf57Sg=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
+    <key>SUEnableSystemProfiling</key><false/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
+    <key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleLocalizations</key><array><string>zh_CN</string></array>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSDesktopFolderUsageDescription</key><string>统计所选位置下桌面项目占用的空间。</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>统计所选位置下文稿项目占用的空间。</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>在你发起扫描时查看下载项目，经确认后整理或移到废纸篓。</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>查看你选择的网络卷上的目录大小。</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>查看你选择的外接卷上的目录大小。</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>文件夹</string>
+            <key>LSItemContentTypes</key><array><string>public.folder</string><string>public.volume</string></array>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>应用、插件与小组件</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.apple.application-bundle</string>
+                <string>com.apple.plugin</string>
+                <string>com.apple.bundle</string>
+                <string>com.apple.dashboard-widget</string>
+            </array>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+        </dict>
+    </array>
+</dict>
+</plist>

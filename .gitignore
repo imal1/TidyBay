@@ -1,0 +1,12 @@
+/target/
+/dist/
+.DS_Store
+*.xcuserstate
+/node_modules/
+*.keychain*
+*.p12
+*.pfx
+*.key
+*.pem
+.env
+.env.*
