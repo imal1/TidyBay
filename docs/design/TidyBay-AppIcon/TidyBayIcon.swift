@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
@@ -38,138 +39,125 @@ func bitmap(_ width: Int) -> CGContext {
     return c
 }
 
-typealias P = CGPoint
-struct Layer {
-    let file: String
-    let title: String
-    let path: CGPath
-    let colors: (Int,Int)
-    var facet: CGPath? = nil
-    var facetColors: (Int,Int) = (0x128ec8,0x66ece4)
-}
-let white = (0xffffff,0xd8faff)
-let sea = (0x49e6e2,0xb5fff7)
-let glimmer = (0xffffff,0xf4ffff)
-let blue = (0x0985bb,0x0865b7)
+let mist = (0x163c80,0x105094)
+let sunrise: CGImage = {
+    let url = URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
+        .appendingPathComponent("Bay.svg")
+    // The SVG is a complete composition. Remove its boat only for the background
+    // pass, since the same paths are painted at the target size on separate layers.
+    guard var svg = try? String(contentsOf:url,encoding:.utf8),
+          let start = svg.range(of:"<!-- foreground:start -->"),
+          let end = svg.range(of:"<!-- foreground:end -->"),
+          start.upperBound <= end.lowerBound else { fatalError("找不到帆船图层") }
+    svg.removeSubrange(start.lowerBound..<end.upperBound)
+    guard let scene = NSImage(data:Data(svg.utf8)),
+          let pixels = scene.cgImage(forProposedRect:nil,context:nil,hints:nil)
+    else { fatalError("无法读取 Bay.svg") }
+    return pixels
+}()
 
-func star(_ x: CGFloat,_ y: CGFloat,_ radius: CGFloat) -> CGPath {
-    let s = CGMutablePath()
-    s.move(to:point(0,-1))
-    for i in 0..<4 {
-        let t = CGAffineTransform(rotationAngle:CGFloat(i) * .pi / 2)
-        s.addCurve(to:point(0.93,-0.075).applying(t),
-                   control1:point(0.12,-1).applying(t),
-                   control2:point(0.055,-0.245).applying(t))
-        s.addQuadCurve(to:point(1,0).applying(t),control:point(1,-0.06).applying(t))
-    }
-    s.closeSubpath()
-    var matrix = CGAffineTransform(translationX:x,y:y).scaledBy(x:radius,y:radius)
-    return s.copy(using:&matrix)!
-}
-
-
-// B. Reuse the original bay geometry without the foreground or the system mask.
-let mist = (0x75a6db,0x5a85be)
-let backdrop = Layer(file:"bay",title:"晴蓝海湾",path:plate,colors:mist)
 func paintBay(_ c: CGContext, masked: Bool) {
     c.saveGState()
     defer { c.restoreGState() }
     if masked { c.addPath(plate); c.clip() }
-    func wash(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ color:Int,_ alpha:CGFloat) {
+    c.translateBy(x:100,y:924)
+    c.scaleBy(x:1,y:-1)
+    c.interpolationQuality = .high
+    c.draw(sunrise,in:CGRect(x:0,y:0,width:824,height:824))
+}
+
+
+
+// Boat paths use the local coordinates of docs/readme/bay.svg, translate(989 327).
+enum Layer: String, CaseIterable {
+    case bay, rig, sails
+    var title: String {
+        switch self {
+        case .bay: return "日出海湾与倒影"
+        case .rig: return "桅杆与船身"
+        case .sails: return "双帆与橙旗"
+        }
+    }
+}
+
+func boat(_ c: CGContext, layer: Layer, size: Int) {
+    let small = size <= 64
+    let tiny = size <= 32
+    c.saveGState()
+    defer { c.restoreGState() }
+    let scale: CGFloat = tiny ? 4.95 : 4.48
+    c.translateBy(x:512,y:tiny ? 746 : 701)
+    c.scaleBy(x:scale,y:scale)
+    func fill(_ path: CGPath, _ color: Int, alpha: CGFloat = 1) {
+        c.addPath(path)
+        c.setFillColor(ink(color,alpha))
+        c.fillPath()
+    }
+    switch layer {
+    case .bay:
+        if small { return }
+        c.setStrokeColor(ink(0xe6fcff,0.91))
+        c.setLineWidth(1.1)
+        c.setLineCap(.round)
+        // Keep the wake inside the icon safe area.
+        for (x,y,end) in [(-73,4,70),(-61,9,-24),(21,10,47)] {
+            c.move(to:point(CGFloat(x),CGFloat(y)))
+            c.addLine(to:point(CGFloat(end),CGFloat(y)))
+        }
+        c.strokePath()
+        fill(shape(-29,10,[[17,10],[-4,14],[21,21],[-3,21],[4,32],[-29,26],[-12,21],[-32,18],[-21,15]]),0xe7f8ff,alpha:0.35)
+    case .rig:
+        c.setStrokeColor(ink(0x1c416c))
+        c.setLineWidth(tiny ? 6 : (small ? 4 : 2.5))
+        c.move(to:point(3,-104))
+        c.addLine(to:point(3,-5))
+        c.strokePath()
+        fill(shape(-65,-11,[[64,-11],[42,tiny ? 7 : 3],[-49,tiny ? 7 : 3]]),0x102e56)
+        if !tiny {
+            fill(shape(-65,-11,[[64,-11],[57,-6],[-60,-6]]),0xfef8e8)
+        }
+    case .sails:
+        fill(shape(5,-103,[[tiny ? 34 : 28,-96],[5,tiny ? -86 : -90]]),0xff9b59)
+        fill(shape(-1,-97,[[-42,-54,-54,-18],[-1,-20]]),0xfffef2)
         c.saveGState()
-        c.translateBy(x:x,y:y)
-        c.scaleBy(x:w,y:h)
-        let g=CGGradient(colorsSpace:rgb,colors:[ink(color,alpha),ink(color,0)] as CFArray,locations:[0,1])!
-        c.drawRadialGradient(g,startCenter:.zero,startRadius:0,endCenter:.zero,endRadius:1,options:[])
+        c.addPath(shape(-54,-18,[[-1,-20],[-1,-58]]))
+        c.clip()
+        // SVG gradient uses objectBoundingBox coordinates.
+        c.translateBy(x:-54,y:-58)
+        c.scaleBy(x:53,y:40)
+        let g=CGGradient(colorsSpace:rgb,colors:[ink(0xecffff),ink(0x93e4ff)] as CFArray,locations:[0,1])!
+        c.drawLinearGradient(g,start:.zero,end:point(1,0.8),options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
         c.restoreGState()
-    }
-    let base=CGGradient(colorsSpace:rgb,colors:[ink(mist.0),ink(0x5184c7),ink(0x4875bc),ink(mist.1)] as CFArray,locations:[0,0.36,0.74,1])!
-    c.drawLinearGradient(base,start:point(323,84),end:point(672,927),options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
-    wash(207,122,646,494,0xafd3f6,0.64)
-    wash(902,267,473,540,0x8eb4ef,0.46)
-    wash(228,812,494,311,0x6aa0e6,0.52)
-    wash(962,888,432,393,0x88baea,0.60)
-    let swell=shape(51,597,[[259,563,367,785,613,793],[764,798,873,742,973,622],[979,995],[44,995]])
-    let tide=shape(50,749,[[275,903,436,891,667,773],[805,703,886,703,969,725],[977,962],[41,962]])
-    c.saveGState()
-    c.addPath(swell); c.clip()
-    c.setAlpha(0.45)
-    paint(c,swell,(0x9fc6f1,0x5482c7))
-    c.setAlpha(1)
-    wash(93,600,294,251,0xbfdcf7,0.40)
-    c.restoreGState()
-    c.saveGState()
-    c.addPath(tide); c.clip()
-    c.setAlpha(0.35)
-    paint(c,tide,(0xbcd9f7,0x6d97d4))
-    c.setAlpha(1)
-    wash(930,697,301,163,0xc3ddf8,0.33)
-    c.restoreGState()
-    if masked {
-        c.setStrokeColor(ink(0xeef4ff,0.19)); c.setLineWidth(4)
-        c.addPath(plate); c.strokePath()
+        fill(shape(8,-85,[[53,-18],[8,-18]]),0xfff1cc)
+        fill(shape(8,-85,[[53,-18],[27,-37]]),0xffb36c)
     }
 }
-let origami: [Layer] = [
-    Layer(file:"fold",title:"丝带折面",path:shape(420,378,[
-        [586,378],[586,647],[586,666,572,680],
-        [450,792],[420,819,420,778]
-    ]),colors:(0xcce7ff,0xf5fbff),facet:shape(409,402,[[610,402],[610,607]]),
-        facetColors:(0x87b8f1,0xc2e0ff)),
-    Layer(file:"bar",title:"折纸横笔",path:shape(239,399,[
-        [332,296],[346,280,371,280],[766,280],
-        [799,280,777,306],[683,411],[667,429,645,429],
-        [254,429],[214,429,239,399]
-    ]),colors:(0xffffff,0xedf3ff)),
-    Layer(file:"glint",title:"星芒",path:star(711,552,68),colors:(0xffffff,0xf1f6ff))
-]
 
-
-func paint(_ c: CGContext,_ path: CGPath,_ colors:(Int,Int)) {
-    c.saveGState()
-    let box=path.boundingBoxOfPath
-    c.addPath(path)
-    c.clip(using:.evenOdd)
-    let colorsArray=[ink(colors.0),ink(colors.1)] as CFArray
-    let g=CGGradient(colorsSpace:rgb,colors:colorsArray,locations:[0,1])!
-    c.drawLinearGradient(g,start:point(box.midX,box.minY),end:point(box.midX,box.maxY),options:[])
-    c.restoreGState()
-}
-
-func image(_ layers: [Layer], native: Bool) -> Data {
-    let c=bitmap(3072)
-    c.translateBy(x:0,y:3072)
-    c.scaleBy(x:3,y:-3)
+func image(_ layers: [Layer], native: Bool, size: Int = 1024) -> Data {
+    let width = size >= 512 ? 3072 : 1024
+    let k = CGFloat(width)/1024
+    let c=bitmap(width)
+    c.translateBy(x:0,y:CGFloat(width))
+    c.scaleBy(x:k,y:-k)
     if native {
         c.translateBy(x:512,y:512)
         c.scaleBy(x:1024.0/824.0,y:1024.0/824.0)
         c.translateBy(x:-512,y:-512)
     } else {
         c.saveGState()
-        c.setShadow(offset:CGSize(width:0,height:-24),blur:46,color:ink(0x001732,0.17))
+        c.setShadow(offset:CGSize(width:0,height:-8*k),blur:15*k,color:ink(0x001732,0.17))
         c.addPath(plate)
-        c.setFillColor(ink(layers.first?.file == backdrop.file ? mist.1 : blue.1))
+        c.setFillColor(ink(mist.1))
         c.fillPath()
         c.restoreGState()
-        if layers.first?.file != backdrop.file { paint(c,plate,blue) }
     }
     for layer in layers {
-        if layer.file == backdrop.file {
-            paintBay(c,masked:!native)
-            continue
-        }
-        paint(c,layer.path,layer.colors)
-        if let fold=layer.facet {
-            c.saveGState()
-            c.addPath(layer.path)
-            c.clip()
-            paint(c,fold,layer.facetColors)
-            c.restoreGState()
-        }
+        if layer == .bay { paintBay(c,masked:!native) }
+        boat(c,layer:layer,size:size)
     }
-    let reduced=bitmap(1024)
+    let reduced=bitmap(size)
     reduced.interpolationQuality = .high
-    reduced.draw(c.makeImage()!,in:bounds)
+    reduced.draw(c.makeImage()!,in:CGRect(x:0,y:0,width:size,height:size))
     let bytes=NSMutableData()
     let dest=CGImageDestinationCreateWithData(bytes,UTType.png.identifier as CFString,1,nil)!
     CGImageDestinationAddImage(dest,reduced.makeImage()!,nil)
@@ -181,38 +169,43 @@ func colorSpec(_ value:Int) -> String {
     let channels=[16,8,0].map { String(format:"%.5f",Double((value >> $0) & 255)/255.0) }
     return "srgb:" + channels.joined(separator:",") + ",1.00000"
 }
-func glass(_ layers:[Layer],depth:Double) -> [String:Any] {
-    let records:[[String:Any]]=layers.map { ["image-name":$0.file+".png","name":$0.title,"glass":true] }
-    return ["layers":records,"shadow":["kind":"neutral","opacity":0.10] as [String:Any],
-            "translucency":["enabled":true,"value":depth] as [String:Any]]
-}
 
 let folder = URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
-let name = "AppIcon"
-let layers = origami
-do {
-    let package=folder.appendingPathComponent(name+".icon")
-    let assets=package.appendingPathComponent("Assets")
-    try FileManager.default.createDirectory(at:assets,withIntermediateDirectories:true)
-    let isOrigami = true
-    let artwork = isOrigami ? [backdrop] + layers : layers
-    let ground = isOrigami ? mist : blue
-    for layer in artwork {
-        try image([layer],native:true).write(to:assets.appendingPathComponent(layer.file+".png"),options:.atomic)
+let layers = Layer.allCases
+let master = image(layers,native:false)
+try master.write(to:folder.appendingPathComponent("AppIcon.png"),options:.atomic)
+if !CommandLine.arguments.contains("--master") {
+    let package = folder.appendingPathComponent("AppIcon.icon")
+    let assets = package.appendingPathComponent("Assets")
+    let sizes = folder.appendingPathComponent("AppIcon.iconset")
+    for directory in [assets,sizes] {
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
     }
-    var groups = [glass([layers[0]],depth:0.16),glass(Array(layers.dropFirst()),depth:0.12)]
-    if isOrigami {
-        let backgroundLayer: [String:Any] = ["image-name":"bay.png","name":backdrop.title,"glass":false]
-        groups.insert(["layers":[backgroundLayer],"shadow":["kind":"neutral","opacity":0.0] as [String:Any],
-                       "translucency":["enabled":false,"value":0.0] as [String:Any]],at:0)
+    var groups = [[String:Any]]()
+    for layer in layers.reversed() {
+        let filename = layer.rawValue + ".png"
+        try image([layer],native:true).write(to:assets.appendingPathComponent(filename),options:.atomic)
+        let glass = layer == .sails
+        let record: [String:Any] = ["image-name":filename,"name":layer.title,"glass":glass]
+        let shadow: [String:Any] = ["kind":"neutral","opacity":glass ? 0.10 : 0.0]
+        let material: [String:Any] = ["enabled":glass,"value":glass ? 0.10 : 0.0]
+        groups.append(["layers":[record],"shadow":shadow,"translucency":material])
     }
-    let spec:[String:Any]=[
-        "fill":["linear-gradient":[colorSpec(ground.0),colorSpec(ground.1)]],
-        // Icon Composer lists the frontmost group first, unlike Core Graphics drawing order.
-        "groups":Array(groups.reversed()),
-        "supported-platforms":["squares":"shared"]
+    let spec: [String:Any] = [
+        "fill":["linear-gradient":[colorSpec(mist.0),colorSpec(mist.1)]],
+        "groups":groups,"supported-platforms":["squares":"shared"]
     ]
     try JSONSerialization.data(withJSONObject:spec,options:[.prettyPrinted,.sortedKeys])
         .write(to:package.appendingPathComponent("icon.json"),options:.atomic)
-    try image(artwork,native:false).write(to:folder.appendingPathComponent(name+".png"),options:.atomic)
+    var cache = [1024:master]
+    for side in [16,32,128,256,512] {
+        for multiplier in 1...2 {
+            let size = side * multiplier
+            let suffix = multiplier == 2 ? "@2x" : ""
+            let file = sizes.appendingPathComponent("icon_\(side)x\(side)\(suffix).png")
+            let bytes = cache[size] ?? image(layers,native:false,size:size)
+            cache[size] = bytes
+            try bytes.write(to:file,options:.atomic)
+        }
+    }
 }

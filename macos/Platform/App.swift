@@ -4,11 +4,20 @@ import SwiftUI
 @main
 struct ManagementApp: App {
   @StateObject private var workspace = Workspace()
+  @AppStorage("useClassicIcon") private var useClassicIcon = false
   #if arch(arm64)
     @StateObject private var updates = Updates()
   #endif
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+  private let classicIcon = NSImage(named: "ClassicIcon")
+  private var iconOverride: NSImage? { useClassicIcon ? classicIcon : nil }
   private let title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "磁盘空间"
+
+  private func iconLabel(_ title: String, image: NSImage?) -> some View {
+    Label { Text(title) } icon: {
+      if let image { Image(nsImage: image).renderingMode(.original) }
+    }
+  }
 
   var body: some Scene {
     Window(title, id: "main") {
@@ -18,9 +27,18 @@ struct ManagementApp: App {
         .onOpenURL { url in workspace.receiveFile(url) }
     }
     .defaultSize(width: 1040, height: 690)
+    .onChange(of: useClassicIcon, initial: true) {
+      if useClassicIcon && classicIcon == nil { useClassicIcon = false }
+      NSApp.applicationIconImage = iconOverride
+    }
     .commands {
       SidebarCommands()
       UninstallCommands(workspace: workspace, model: workspace.uninstall)
+      CommandGroup(replacing: .appInfo) {
+        Button("关于\(title)") {
+          NSApp.orderFrontStandardAboutPanel(options: iconOverride.map { [.applicationIcon: $0] } ?? [:])
+        }
+      }
       CommandGroup(after: .appInfo) {
         #if arch(arm64)
           Button("检查更新…") { updates.check() }.disabled(!updates.canCheck)
@@ -31,6 +49,10 @@ struct ManagementApp: App {
           }
           Divider()
         #endif
+        Picker("应用图标", selection: $useClassicIcon) {
+          iconLabel("海湾白帆（默认）", image: NSImage(named: "AppIcon")).tag(false)
+          if let classicIcon { iconLabel("折纸 T", image: classicIcon).tag(true) }
+        }.pickerStyle(.menu)
         Button("权限指引…") { workspace.showPermissions = true }
       }
       CommandMenu("专项工具") {

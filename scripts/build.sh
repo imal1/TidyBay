@@ -39,7 +39,7 @@ if [[ "$(xcodebuild -version 2>/dev/null | awk '/^Xcode / {print int($2)}')" -ge
         --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" --app-icon AppIcon \
         --output-partial-info-plist "$icons/IconInfo.plist" --output-format human-readable-text
 fi
-install -m 644 "$icons/Assets.car" "$icons/AppIcon.icns" "$app/Contents/Resources/"
+install -m 644 "$icons/Assets.car" "$icons/AppIcon.icns" "$design/ClassicIcon.icns" "$app/Contents/Resources/"
 (cd "$icons" && /usr/libexec/PlistBuddy -c 'Merge IconInfo.plist' "$plist")
 plutil -lint "$plist"
 install -m 755 scripts/Connect.command "$app/Contents/Resources/Connect.command"

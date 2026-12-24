@@ -1,8 +1,8 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "srgb:0.45882,0.65098,0.85882,1.00000",
-      "srgb:0.35294,0.52157,0.74510,1.00000"
+      "srgb:0.08627,0.23529,0.50196,1.00000",
+      "srgb:0.06275,0.31373,0.58039,1.00000"
     ]
   },
   "groups" : [
@@ -10,13 +10,8 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "bar.png",
-          "name" : "折纸横笔"
-        },
-        {
-          "glass" : true,
-          "image-name" : "glint.png",
-          "name" : "星芒"
+          "image-name" : "sails.png",
+          "name" : "双帆与橙旗"
         }
       ],
       "shadow" : {
@@ -25,24 +20,24 @@
       },
       "translucency" : {
         "enabled" : true,
-        "value" : 0.12
+        "value" : 0.10000000000000001
       }
     },
     {
       "layers" : [
         {
-          "glass" : true,
-          "image-name" : "fold.png",
-          "name" : "丝带折面"
+          "glass" : false,
+          "image-name" : "rig.png",
+          "name" : "桅杆与船身"
         }
       ],
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.10000000000000001
+        "opacity" : 0
       },
       "translucency" : {
-        "enabled" : true,
-        "value" : 0.16
+        "enabled" : false,
+        "value" : 0
       }
     },
     {
@@ -50,7 +45,7 @@
         {
           "glass" : false,
           "image-name" : "bay.png",
-          "name" : "晴蓝海湾"
+          "name" : "日出海湾与倒影"
         }
       ],
       "shadow" : {

@@ -38,7 +38,7 @@ make run
 
 ## 应用图标
 
-[折纸 T 设计文件](design/TidyBay-AppIcon/)包含 Icon Composer 工程、绘图源码和预编译资源。构建时，Xcode 26 及以上版本会编译 `AppIcon.icon`，旧工具链直接使用 `Compiled/`。修改设计后请同时更新两套产物，并检查打包后的应用图标。分层工程里的前景组排在最前，海湾背景排在最后。
+[海湾白帆设计文件](design/TidyBay-AppIcon/)包含 Icon Composer 工程、绘图源码和预编译资源。构建时，Xcode 26 及以上版本会编译 `AppIcon.icon`，旧工具链直接使用 `Compiled/`。两种构建方式都会打包 `ClassicIcon.icns`，供用户在应用菜单里切换到“折纸 T”。修改默认图标后请同时更新两套产物，并检查打包后的应用图标。分层工程里的前景组排在最前，海湾背景排在最后。
 
 ## 发布稳定版
 
