@@ -1,5 +1,6 @@
 /target/
 /dist/
+/docs/design/TidyBay-AppIcon.zip
 .DS_Store
 *.xcuserstate
 /node_modules/

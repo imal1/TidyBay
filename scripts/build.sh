@@ -28,6 +28,19 @@ cp macos/Info.plist "$plist"
 plutil -insert CFBundleDisplayName -string "$name" "$plist"
 plutil -insert CFBundleName -string "$name" "$plist"
 plutil -insert CFBundleExecutable -string "$name" "$plist"
+
+# Icon Composer needs Xcode 26. Older toolchains use the exported catalog.
+design="$PWD/docs/design/TidyBay-AppIcon"
+icons="$design/Compiled"
+if [[ "$(xcodebuild -version 2>/dev/null | awk '/^Xcode / {print int($2)}')" -ge 26 ]]; then
+    icons="$build/icons"
+    mkdir "$icons"
+    xcrun actool "$design/AppIcon.icon" --compile "$icons" --platform macosx --target-device mac \
+        --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" --app-icon AppIcon \
+        --output-partial-info-plist "$icons/IconInfo.plist" --output-format human-readable-text
+fi
+install -m 644 "$icons/Assets.car" "$icons/AppIcon.icns" "$app/Contents/Resources/"
+(cd "$icons" && /usr/libexec/PlistBuddy -c 'Merge IconInfo.plist' "$plist")
 plutil -lint "$plist"
 install -m 755 scripts/Connect.command "$app/Contents/Resources/Connect.command"
 if [[ -x target/cloud/rclone ]]; then
