@@ -91,9 +91,6 @@ impl Tree {
         if ids.len() > PAGE_SIZE {
             return Err("一次只能检查一页项目".into());
         }
-        if self.remote.is_some() {
-            return Ok(Vec::new());
-        }
         let mut stale = Vec::new();
         for &id in ids {
             let Some(node) = self.nodes.get(id as usize) else {

@@ -76,7 +76,7 @@ final class Workspace: ObservableObject {
     defer { refreshing = false }
     volumes = await Task.detached(priority: .utility) { Volume.mounted() }.value
     await active?.refreshVisibleItems()
-    for scan in scans where !scan.isCloud {
+    for scan in scans {
       if let latest = volumes.first(where: { $0.id == scan.root.path }) {
         let changed = scan.volume?.used != latest.used
         scan.volume = latest
@@ -122,23 +122,12 @@ final class Workspace: ObservableObject {
   func start(_ root: URL, rescan: Bool = false) {
     guard root.isFileURL else { return }
     let url = root.standardizedFileURL.resolvingSymlinksInPath()
-    if let run = scans.first(where: { !$0.isCloud && $0.root.path == url.path }) {
+    if let run = scans.first(where: { $0.root.path == url.path }) {
       show(run)
       if rescan || run.failure != nil { run.rescan() }
       return
     }
     let run = ScanModel(root: url, volume: volumes.first { $0.id == url.path })
-    scans.append(run)
-    show(run)
-  }
-
-  func startCloud(_ account: CloudAccount) {
-    if let run = scans.first(where: { $0.account == account }) {
-      show(run)
-      if run.failure != nil { run.rescan() }
-      return
-    }
-    let run = ScanModel(root: URL(string: "cloud:///")!, volume: nil, account: account)
     scans.append(run)
     show(run)
   }

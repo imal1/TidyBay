@@ -92,14 +92,14 @@ struct ManagementApp: App {
             workspace.uninstall.refresh()
             workspace.uninstall.recheck()
           } else if let run = workspace.active, let item = run.page?.folder {
-            if run.isCloud || item.id == 0 { run.rescan() } else { workspace.start(item.url, rescan: true) }
+            if item.id == 0 { run.rescan() } else { workspace.start(item.url, rescan: true) }
           }
         }.keyboardShortcut("r")
         Button("重新扫描整个位置") { workspace.active?.rescan() }
           .keyboardShortcut("r", modifiers: [.command, .shift])
         Divider()
         Button("以管理员权限重试受限目录…") { workspace.active?.confirmAdmin = true }
-          .disabled(workspace.active == nil || workspace.active?.isCloud == true || workspace.active?.busy == true)
+          .disabled(workspace.active == nil || workspace.active?.busy == true)
         Button("后退") { workspace.active?.history(previous: true) }.keyboardShortcut("[")
         Button("前进") { workspace.active?.history(previous: false) }.keyboardShortcut("]")
         Button("上一级") { workspace.active?.up() }.keyboardShortcut(.upArrow)

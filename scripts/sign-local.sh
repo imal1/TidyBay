@@ -62,7 +62,6 @@ created=1
 sign_bundle() {
     /usr/bin/codesign --force --keychain "$keychain" --timestamp=none --sign "$identity" "$1"
 }
-if [[ -x "$app/Contents/Helpers/rclone" ]]; then sign_bundle "$app/Contents/Helpers/rclone"; fi
 sign_bundle "$app/Contents/Library/LoginItems/TidyBay Trash Reminder.app"
 sign_bundle "$app"
 codesign --verify --strict --deep "$app"

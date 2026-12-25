@@ -3,7 +3,7 @@
 mod apps;
 mod maintenance;
 mod tools;
-use disk_usage::{Collector, Control, Method, Tree, ViewRequest, cloud, scan};
+use disk_usage::{Collector, Control, Method, Tree, ViewRequest, scan};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -50,10 +50,6 @@ enum Op {
         administrator: bool,
         #[serde(default)]
         quiet: bool,
-    },
-    Accounts,
-    Cloud {
-        profile: cloud::Profile,
     },
     Space {
         path: PathBuf,
@@ -172,16 +168,6 @@ impl Engine {
         } = op
         {
             return self.start(path, administrator, quiet).map(Value::from);
-        }
-        if let Op::Accounts = op {
-            return Ok(json!(cloud::accounts()?));
-        }
-        if let Op::Cloud { profile } = op {
-            return self
-                .spawn(Control::default(), move |control| {
-                    cloud::scan(profile, control)
-                })
-                .map(Value::from);
         }
         if let Op::Space { path } = op {
             return Ok(json!(disk_usage::space::inspect(&path)?));
@@ -322,6 +308,17 @@ mod tests {
 
     fn call(engine: &Engine, value: Value) -> Result<Value, String> {
         engine.request(value.to_string().as_bytes(), None)
+    }
+
+    #[test]
+    fn retired_requests_cannot_trigger_local_operations() {
+        for request in [
+            json!({"op":"accounts"}),
+            json!({"op":"cloud","profile":{"name":"Example","type":"drive"}}),
+            json!({"op":"prepare","job":1,"method":"cloud","confirmation":""}),
+        ] {
+            assert!(serde_json::from_value::<Request>(request).is_err());
+        }
     }
 
     #[test]

@@ -71,7 +71,7 @@ struct ItemList: View {
       }
       Divider()
       HStack(spacing: 12) {
-        if !run.isCloud, let selected = run.selected {
+        if let selected = run.selected {
           Button {
             run.preview(selected)
           } label: {
@@ -179,10 +179,8 @@ struct ItemMenu: View {
     if item.canEnter {
       Button(item.package ? "显示包内容" : "进入文件夹") { run.open(item, package: true) }
     }
-    if !run.isCloud {
-      Button("快速查看") { run.preview(item) }
-      Button("在访达中显示") { run.reveal(item) }
-    }
+    Button("快速查看") { run.preview(item) }
+    Button("在访达中显示") { run.reveal(item) }
     Button("拷贝路径") {
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(item.path, forType: .string)

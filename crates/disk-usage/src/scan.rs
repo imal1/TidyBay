@@ -210,7 +210,6 @@ pub struct Tree {
     pub(crate) nodes: Vec<Node>,
     pub totals: Totals,
     pub issues: Vec<Issue>,
-    pub(crate) remote: Option<crate::cloud::Remote>,
 }
 
 impl Tree {
@@ -221,8 +220,6 @@ impl Tree {
     /// Compare complete local snapshots before moving a bundle or its support folder.
     pub fn same_entries(&self, other: &Self) -> bool {
         self.root == other.root
-            && self.remote.is_none()
-            && other.remote.is_none()
             && !self.nodes[0].incomplete
             && !other.nodes[0].incomplete
             && self.nodes.len() == other.nodes.len()
@@ -376,7 +373,6 @@ fn scan_scoped<'s, 'env>(
         nodes: vec![Node::new(name, Stamp::from_stat(&stat), 0)],
         totals: Totals::default(),
         issues: Vec::new(),
-        remote: None,
     };
     let mut seen = Seen::default();
     seen.directories.insert((device, stat.ino()));
@@ -480,7 +476,12 @@ mod access_tests {
     fn quiet_scan_marks_skipped_locations_but_honors_direct_selection() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().canonicalize().unwrap();
-        for leaf in ["Documents", "Documents-old", "Library/Containers"] {
+        for leaf in [
+            "Documents",
+            "Documents-old",
+            "Library/Containers",
+            "Library/CloudStorage",
+        ] {
             let folder = home.join(leaf);
             fs::create_dir_all(&folder).unwrap();
             fs::write(folder.join("file.txt"), b"example").unwrap();
@@ -489,7 +490,7 @@ mod access_tests {
         quiet.exclude_protected(&home, &home);
         let result = scan(&home, &quiet).unwrap();
         assert_eq!(result.totals.files, 1);
-        assert_eq!(result.totals.inaccessible, 2);
+        assert_eq!(result.totals.inaccessible, 3);
         assert!(result.nodes[0].incomplete);
         assert!(
             result
@@ -503,6 +504,6 @@ mod access_tests {
         let result = scan(&documents, &direct).unwrap();
         assert_eq!(result.totals.files, 1);
         assert!(result.issues.is_empty());
-        assert_eq!(scan(&home, &Control::default()).unwrap().totals.files, 3);
+        assert_eq!(scan(&home, &Control::default()).unwrap().totals.files, 4);
     }
 }

@@ -16,7 +16,6 @@ build="$(plutil -extract CFBundleVersion raw -o - "$plist")"
 notes="release-notes/$version.md"
 [[ -s "$notes" ]] || { echo "缺少 $notes" >&2; exit 1; }
 
-if [[ ! -x target/cloud/rclone ]]; then ./scripts/prepare-cloud.sh; fi
 export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"$'\x1f'"--remap-path-prefix=$PWD=."
 ./scripts/build.sh
 bin="$PWD/target/sparkle/bin"

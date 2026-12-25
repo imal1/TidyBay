@@ -8,8 +8,7 @@ struct CollectorSheet: View {
   @State private var confirmation = ""
   @State private var confirm = false
   @State private var preview: URL?
-  private var verb: String { run.isCloud ? "删除云端项目" : (permanent ? "永久删除" : "移到废纸篓") }
-  private var irreversible: Bool { run.isCloud || permanent }
+  private var verb: String { permanent ? "永久删除" : "移到废纸篓" }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -35,18 +34,16 @@ struct CollectorSheet: View {
             }
             Spacer()
             Text(sizeText(item.allocated)).monospacedDigit()
-            if !run.isCloud {
-              Button {
-                if run.verified(item) { preview = item.url }
-              } label: {
-                Image(systemName: "eye")
-              }.help("快速查看")
-              Button {
-                run.reveal(item)
-              } label: {
-                Image(systemName: "folder")
-              }.help("在访达中显示")
-            }
+            Button {
+              if run.verified(item) { preview = item.url }
+            } label: {
+              Image(systemName: "eye")
+            }.help("快速查看")
+            Button {
+              run.reveal(item)
+            } label: {
+              Image(systemName: "folder")
+            }.help("在访达中显示")
             Button {
               run.toggle(item)
             } label: {
@@ -62,13 +59,11 @@ struct CollectorSheet: View {
         } else if run.executing {
           ProgressView("正在核对并清理选中的项目…").controlSize(.small)
         } else {
-          if !run.isCloud {
-            Toggle("永久删除，跳过废纸篓", isOn: $permanent)
-              .onChange(of: permanent) { _, _ in confirmation = "" }
-          }
-          if irreversible {
+          Toggle("永久删除，跳过废纸篓", isOn: $permanent)
+            .onChange(of: permanent) { _, _ in confirmation = "" }
+          if permanent {
             TextField("输入“\(verb)”确认", text: $confirmation)
-            Text(run.isCloud ? "这会更改云端及同步设备，可能无法恢复。" : "删除后无法从废纸篓恢复。").foregroundStyle(.red)
+            Text("删除后无法从废纸篓恢复。").foregroundStyle(.red)
           } else {
             Text("移到废纸篓后仍占用磁盘。清空废纸篓后，快照或共享数据块仍可能占用空间。")
               .font(.callout).foregroundStyle(.secondary)
@@ -82,7 +77,7 @@ struct CollectorSheet: View {
         } else {
           Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction).disabled(run.executing)
           Button(verb + "…", role: .destructive) { confirm = true }
-            .disabled(run.busy || run.collection.items.isEmpty || (irreversible && confirmation != verb))
+            .disabled(run.busy || run.collection.items.isEmpty || (permanent && confirmation != verb))
         }
       }
     }
@@ -129,16 +124,14 @@ struct IssueSheet: View {
             Text(issue.message).font(.caption).foregroundStyle(.secondary)
           }
         }
-        Text(run.isCloud ? "云端服务未提供大小的项目不会计入总计。" : "最多列出前 128 个读取错误。调整完全磁盘访问权限后，请重新打开应用并扫描。")
+        Text("最多列出前 128 个读取错误。调整完全磁盘访问权限后，请重新打开应用并扫描。")
           .font(.caption).foregroundStyle(.secondary)
       }
       HStack {
-        if !run.isCloud {
-          Button("打开完全磁盘访问权限") { SystemAction.permissions() }
-          Button("管理员重试…") {
-            dismiss()
-            run.confirmAdmin = true
-          }
+        Button("打开完全磁盘访问权限") { SystemAction.permissions() }
+        Button("管理员重试…") {
+          dismiss()
+          run.confirmAdmin = true
         }
         Spacer()
         Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)

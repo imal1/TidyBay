@@ -17,7 +17,6 @@ const CHANGED: &str = "项目已变动，请重新扫描后再操作";
 pub enum Method {
     Trash,
     Permanent,
-    Cloud,
 }
 
 #[derive(Clone, Copy)]
@@ -153,10 +152,6 @@ impl Tree {
         {
             return Err("项目包含无法检查的内容，请先检查访问权限".into());
         }
-        if let Some(remote) = &self.remote {
-            remote.selectable(id)?;
-            return Ok(path);
-        }
         let home = std::env::home_dir().and_then(|home| home.canonicalize().ok());
         if protected(&path, home.as_deref())
             || std::env::current_exe().is_ok_and(|exe| exe.starts_with(&path))
@@ -193,9 +188,6 @@ impl Tree {
     }
 
     pub fn verify(&self, id: u32) -> Result<(), String> {
-        if self.remote.is_some() {
-            return Err("云盘项目不在本机".into());
-        }
         let path = self.path(id).ok_or(CHANGED)?;
         let node = &self.nodes[id as usize];
         let current = fs::symlink_metadata(path).map_err(|_| CHANGED)?;
@@ -207,10 +199,6 @@ impl Tree {
 
     fn preflight(&self, id: u32) -> Result<PathBuf, String> {
         let path = self.checked_target(id)?;
-        if let Some(remote) = &self.remote {
-            remote.preflight(self, id)?;
-            return Ok(path);
-        }
         // Validate directory membership as well as the files we already know.
         // A new child must veto moving a folder, even on a coarse-mtime filesystem.
         let mut reader = Reader::default();
@@ -291,9 +279,6 @@ impl Collector {
         if method == Method::Permanent && confirmation != "永久删除" {
             return Err("请完整输入“永久删除”".into());
         }
-        if method == Method::Cloud && confirmation != "删除云端项目" {
-            return Err("请完整输入“删除云端项目”".into());
-        }
         self.generation += 1;
         self.pending = Some(Plan {
             ticket: self.generation,
@@ -317,9 +302,6 @@ impl Collector {
             return Err("仍在撤销倒计时内".into());
         }
         self.cancel();
-        if tree.remote.is_some() != (plan.method == Method::Cloud) {
-            return Err("清理操作与扫描位置不匹配".into());
-        }
         // A failed preflight vetoes the entire batch. There is no fallback from
         // a failed move-to-Trash operation to irreversible removal.
         for &id in &self.ids {
@@ -336,7 +318,6 @@ impl Collector {
                 .and_then(|target| match plan.method {
                     Method::Trash => trash(&target),
                     Method::Permanent => erase(tree, id),
-                    Method::Cloud => tree.remote.as_ref().ok_or("无效云盘")?.remove(tree, id),
                 });
             match status {
                 Ok(()) => {
@@ -526,16 +507,6 @@ mod tests {
             fs::read(dir.join("arrived")).unwrap(),
             b"added since the scan"
         );
-    }
-
-    #[test]
-    fn cloud_method_is_rejected_for_local_files() {
-        let (_dir, tree, mut c) = fixture();
-        c.toggle(&tree, 3).unwrap();
-        let ticket = c.prepare(Method::Cloud, "删除云端项目").unwrap();
-        c.pending.as_mut().unwrap().ready = Instant::now();
-        assert!(c.execute(&tree, ticket, |_| panic!()).is_err());
-        assert!(tree.path(3).unwrap().exists());
     }
 
     #[test]

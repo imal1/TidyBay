@@ -70,7 +70,7 @@
 
 ## 许可
 
-[MIT](LICENSE) © 2026 xk-chenzhoujun。[Sparkle](https://github.com/sparkle-project/Sparkle) 和 [rclone](https://github.com/rclone/rclone) 遵循各自的许可证。
+[MIT](LICENSE) © 2026 xk-chenzhoujun。[Sparkle](https://github.com/sparkle-project/Sparkle) 遵循其自身的许可证。
 
 <p align="center">
   <img src="docs/readme/tide.svg" width="100%" alt="">

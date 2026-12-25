@@ -4,7 +4,6 @@ mod authorization;
 #[cfg(target_os = "macos")]
 mod bulk;
 pub mod cache;
-pub mod cloud;
 mod collector;
 mod entry;
 mod scan;

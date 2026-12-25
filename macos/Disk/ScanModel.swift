@@ -13,8 +13,6 @@ final class ScanModel: ObservableObject, Identifiable {
   let id = UUID()
   let root: URL
   let name: String
-  let account: CloudAccount?
-  var isCloud: Bool { account != nil }
   @Published var volume: Volume?
   @Published var status: ScanStatus?
   @Published var page: DiskPage?
@@ -39,12 +37,10 @@ final class ScanModel: ObservableObject, Identifiable {
   private var watcher, loader, countdown: Task<Void, Never>?
   private var revision = 0
 
-  init(root: URL, volume: Volume?, account: CloudAccount? = nil) {
-    self.account = account
+  init(root: URL, volume: Volume?) {
     self.root = root
     self.volume = volume
-    self.name =
-      account?.name ?? volume?.name ?? (root.lastPathComponent.isEmpty ? root.path : root.lastPathComponent)
+    self.name = volume?.name ?? (root.lastPathComponent.isEmpty ? root.path : root.lastPathComponent)
     rescan()
   }
 
@@ -79,11 +75,7 @@ final class ScanModel: ObservableObject, Identifiable {
     forward = []
     location = Location()
     do {
-      if let account {
-        job = try DiskAPI.call("cloud", ["profile": ["name": account.name, "type": account.type]])
-      } else {
-        job = try DiskAPI.call("start", ["path": root.path, "administrator": administrator, "quiet": DiskAccess.quiet])
-      }
+      job = try DiskAPI.call("start", ["path": root.path, "administrator": administrator, "quiet": DiskAccess.quiet])
     } catch {
       failure = error.localizedDescription
       return
@@ -143,7 +135,7 @@ final class ScanModel: ObservableObject, Identifiable {
   }
 
   func refreshVisibleItems() async {
-    guard !isCloud, !busy, let page else { return }
+    guard !busy, let page else { return }
     let key = job
     let ids = page.rows.map(\.id)
     guard
@@ -206,7 +198,7 @@ final class ScanModel: ObservableObject, Identifiable {
   }
 
   func open(_ item: DiskItem, package: Bool = false) {
-    if !isCloud && NSEvent.modifierFlags.contains(.command) {
+    if NSEvent.modifierFlags.contains(.command) {
       reveal(item)
     } else if item.canEnter && (!item.package || package) {
       navigate(Location(folder: item.id))
@@ -227,12 +219,12 @@ final class ScanModel: ObservableObject, Identifiable {
   }
 
   func preview(_ item: DiskItem) {
-    guard !isCloud, verified(item) else { return }
+    guard verified(item) else { return }
     previewURL = previewURL == item.url ? nil : item.url
   }
 
   func reveal(_ item: DiskItem) {
-    if !isCloud && verified(item) { SystemAction.reveal(item) }
+    if verified(item) { SystemAction.reveal(item) }
   }
 
   func contains(_ item: DiskItem) -> Bool {
@@ -266,7 +258,7 @@ final class ScanModel: ObservableObject, Identifiable {
       let ticket: UInt64 = try DiskAPI.call(
         "prepare", job: job,
         [
-          "method": isCloud ? "cloud" : (permanent ? "permanent" : "trash"), "confirmation": confirmation,
+          "method": permanent ? "permanent" : "trash", "confirmation": confirmation,
         ])
       remaining = 5
       countdown = Task { [weak self, job] in
@@ -287,7 +279,7 @@ final class ScanModel: ObservableObject, Identifiable {
           self?.executing = false
           self?.showCollector = false
           if !outcome.errors.isEmpty { self?.error = outcome.errors.joined(separator: "\n") }
-          if !outcome.completed.isEmpty || permanent || self?.isCloud == true { self?.rescan() }
+          if !outcome.completed.isEmpty || permanent { self?.rescan() }
         } catch is CancellationError {
           return
         } catch {

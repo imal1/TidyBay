@@ -83,6 +83,7 @@ fn duplicate_groups_ignore_aliases_packages_hardlinks_and_retain_a_copy() {
     f.write("B/Hidden.app/data", b"repeat");
     f.write("B/.secret", b"repeat");
     f.write("B/incomplete.crdownload", b"repeat");
+    f.write("B/pending.txt.icloud", b"repeat");
     symlink(&a, f.home.join("B/link")).unwrap();
     fs::hard_link(&c, f.home.join("B/hard")).unwrap();
     let mut idx = f.scan(Tool::Duplicates);
@@ -308,6 +309,7 @@ fn download_sort_never_overwrites_or_follows_directory_links() {
     let b = f.write("Downloads/file.pdf", b"text");
     let c = f.write("Downloads/photo.png", b"image");
     f.write("Downloads/old.crdownload", b"partial");
+    f.write("Downloads/pending.pdf.icloud", b"partial");
     f.write("Downloads/archive.zip.aria2", b"metadata");
     f.write("Downloads/archive.zip", b"partial");
     f.write("Downloads/.Trash/test", b"keep");

@@ -15,10 +15,8 @@ struct ScanScreen: View {
         } description: {
           Text(message).textSelection(.enabled)
         } actions: {
-          if !run.isCloud {
-            Button("权限指引…") { workspace.showPermissions = true }
-            Button("管理员重试…") { run.confirmAdmin = true }
-          }
+          Button("权限指引…") { workspace.showPermissions = true }
+          Button("管理员重试…") { run.confirmAdmin = true }
           Button("重试") { run.rescan() }
         }
       } else if let page = run.page {
@@ -115,15 +113,14 @@ struct ScanScreen: View {
               Button {
                 workspace.show(other)
               } label: {
-                Label(other.isCloud ? other.name : other.root.path,
-                      systemImage: other.id == run.id ? "checkmark" : (other.isCloud ? "cloud" : "folder"))
+                Label(other.root.path, systemImage: other.id == run.id ? "checkmark" : "folder")
               }
             }
           } label: {
             Label("切换扫描", systemImage: "list.bullet")
           }.help("切换扫描")
         }
-        if run.volume == nil && !run.isCloud {
+        if run.volume == nil {
           Button {
             workspace.pin(run.root.path)
           } label: {
@@ -203,18 +200,14 @@ struct ScanScreen: View {
       Text(page.folder.id == 0 ? run.name : page.folder.name)
         .lineLimit(1).truncationMode(.middle).help(page.folder.path)
       Spacer()
-      if run.isCloud {
-        Label("云端文件大小", systemImage: "cloud").foregroundStyle(.secondary)
-      } else {
-        Picker("统计方式", selection: $run.metric) {
-          ForEach(Metric.allCases, id: \.self) { Text($0.label).tag($0) }
-        }.labelsHidden().pickerStyle(.segmented).fixedSize()
-          .onChange(of: run.metric) { _, _ in
-            run.location.offset = 0
-            run.location.groupOffset = nil
-            run.load()
-          }
-      }
+      Picker("统计方式", selection: $run.metric) {
+        ForEach(Metric.allCases, id: \.self) { Text($0.label).tag($0) }
+      }.labelsHidden().pickerStyle(.segmented).fixedSize()
+        .onChange(of: run.metric) { _, _ in
+          run.location.offset = 0
+          run.location.groupOffset = nil
+          run.load()
+        }
     }.buttonStyle(.borderless).padding(.horizontal, 18).frame(height: 48)
   }
 

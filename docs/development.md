@@ -16,9 +16,8 @@ make run
 
 - `make build` 生成 `dist/TidyBay.app`，并做本机临时签名。分发前需另行做开发者签名与公证。
 - `make check` 检查 Rust 格式、Clippy、Swift 类型和项目代码占比。
-- `make test` 运行 Rust 测试与 Swift 跨语言集成测试。测试只操作专用临时文件。真实提权、云端账号和系统快照变更不在自动测试里。
+- `make test` 运行 Rust 测试与 Swift 跨语言集成测试。测试只操作专用临时文件。真实提权和系统快照变更不在自动测试里。
 - `make test-trash` 会在当前用户的主目录和缓存中创建带随机标识的临时插件和测试数据，用系统废纸篓验证移动、延迟撤销和内容一致性。
-- `make cloud` 从 rclone 官方站点下载匹配当前架构的工具，核对发布校验和后放到项目的 `target/cloud/` 并重新构建。也可直接使用已安装的 rclone。
 - `./scripts/build.sh run --scan "$HOME/Downloads"` 直接打开指定目录。首次访问受保护文件夹或外接卷时，macOS 可能要求授权。
 - `./scripts/build.sh run --tool developer` 直接进入开发者清理。其他页面可把 `developer` 换成 `ai`、`duplicates`、`messenger`、`leftovers`、`downloads`、`browser`、`startup` 或 `permissions`。
 
@@ -32,9 +31,9 @@ make run
 - [`macos/Uninstall`](../macos/Uninstall) 包含卸载界面、状态、系统废纸篓接口及监测逻辑，[`macos/TrashReminder`](../macos/TrashReminder) 是可选的登录项。软件包清单、关联文件识别、复核和撤销逻辑位于 [`crates/uninstaller`](../crates/uninstaller)。
 - [`macos/Maintenance/CacheView.swift`](../macos/Maintenance/CacheView.swift) 和 `VisibilityView.swift` 是两个专项工具的界面。缓存索引及显隐标记处理分别在 [`crates/disk-usage/src/cache.rs`](../crates/disk-usage/src/cache.rs) 与 `visibility.rs`，桥接入口为 [`crates/bridge/src/maintenance.rs`](../crates/bridge/src/maintenance.rs)。
 - [`macos/Tools/ToolView.swift`](../macos/Tools/ToolView.swift) 与 `ToolSheets.swift` 是七个清理工具的页面和确认框。`InventoryView.swift` 展示启动项与权限。Rust 扫描与操作位于 [`crates/disk-usage/src/special`](../crates/disk-usage/src/special)，系统清单位于 [`crates/uninstaller/src/management.rs`](../crates/uninstaller/src/management.rs)，桥接入口为 [`crates/bridge/src/tools.rs`](../crates/bridge/src/tools.rs)。
-- [`crates/bridge`](../crates/bridge) 管理各扫描会话。[`crates/disk-usage`](../crates/disk-usage) 负责磁盘索引、目录分页、搜索、扇区几何、APFS 信息、云端元数据和清理校验。改布局或颜色不需要改 Rust。
+- [`crates/bridge`](../crates/bridge) 管理各扫描会话。[`crates/disk-usage`](../crates/disk-usage) 负责磁盘索引、目录分页、搜索、扇区几何、APFS 信息和清理校验。改布局或颜色不需要改 Rust。
 
-交互参考 [DaisyDisk 用户指南](https://daisydiskapp.com/guide/4/en/)，独立实现。云盘配置参见 [rclone 配置文档](https://rclone.org/commands/rclone_config/)。快照详情参见 [Apple 磁盘工具指南](https://support.apple.com/guide/disk-utility/dskuf82354dc/mac)。
+交互参考 [DaisyDisk 用户指南](https://daisydiskapp.com/guide/4/en/)，独立实现。快照详情参见 [Apple 磁盘工具指南](https://support.apple.com/guide/disk-utility/dskuf82354dc/mac)。
 
 ## 应用图标
 

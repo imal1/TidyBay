@@ -4,8 +4,8 @@
 <dict>
     <key>CFBundleIdentifier</key><string>local.mac.tidybay</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>9</string>
-    <key>CFBundleShortVersionString</key><string>0.5.2</string>
+    <key>CFBundleVersion</key><string>10</string>
+    <key>CFBundleShortVersionString</key><string>0.6.0</string>
     <key>SUFeedURL</key><string>https://github.com/imal1/TidyBay/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key><string>aY0yMQIky+RXYNGk/25IeWjoB7tUKr9o8nA4TLf57Sg=</string>
     <key>SUEnableAutomaticChecks</key><true/>

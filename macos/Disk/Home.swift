@@ -2,7 +2,6 @@ import SwiftUI
 
 struct DiskHome: View {
   @ObservedObject var workspace: Workspace
-  @State private var cloud = false
   @AppStorage(DiskAccess.includeProtected) private var includeProtected = false
 
   var body: some View {
@@ -68,13 +67,7 @@ struct DiskHome: View {
     }
     .background(Color(nsColor: .windowBackgroundColor))
     .navigationTitle("磁盘空间")
-    .sheet(isPresented: $cloud) { CloudSheet(workspace: workspace) }
     .toolbar {
-      Button {
-        cloud = true
-      } label: {
-        Label("扫描云盘", systemImage: "cloud")
-      }
       Button {
         Task { await workspace.refresh() }
       } label: {
@@ -94,11 +87,11 @@ private struct ScanRow: View {
         workspace.show(run)
       } label: {
         HStack(spacing: 12) {
-          Image(systemName: run.isCloud ? "cloud" : (run.volume?.symbol ?? "folder"))
+          Image(systemName: run.volume?.symbol ?? "folder")
             .font(.title2).frame(width: 28).foregroundStyle(.tint)
           VStack(alignment: .leading, spacing: 3) {
             Text(run.name).fontWeight(.medium).lineLimit(1)
-            Text(run.isCloud ? "云盘" : run.root.path).lineLimit(1).truncationMode(.middle)
+            Text(run.root.path).lineLimit(1).truncationMode(.middle)
               .foregroundStyle(.secondary).font(.caption)
           }
           Spacer()
