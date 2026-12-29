@@ -5,6 +5,7 @@ import SwiftUI
 struct ManagementApp: App {
   @StateObject private var workspace = Workspace()
   @AppStorage("useClassicIcon") private var useClassicIcon = false
+  @AppStorage("glassMaterial") private var glassMaterialRaw = GlassMaterial.standard.rawValue
   #if arch(arm64)
     @StateObject private var updates = Updates()
   #endif
@@ -12,6 +13,9 @@ struct ManagementApp: App {
   private let classicIcon = NSImage(named: "ClassicIcon")
   private var iconOverride: NSImage? { useClassicIcon ? classicIcon : nil }
   private let title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "磁盘空间"
+  private var glassMaterial: GlassMaterial {
+    GlassMaterial(rawValue: glassMaterialRaw) ?? .standard
+  }
 
   private func iconLabel(_ title: String, image: NSImage?) -> some View {
     Label { Text(title) } icon: {
@@ -22,17 +26,23 @@ struct ManagementApp: App {
   var body: some Scene {
     Window(title, id: "main") {
       Shell(workspace: workspace)
+        .environment(\.glassMaterial, glassMaterial)
         .frame(minWidth: 870, minHeight: 580)
         .onAppear { delegate.workspace = workspace }
         .onOpenURL { url in workspace.receiveFile(url) }
     }
-    .defaultSize(width: 1040, height: 690)
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(width: 1080, height: 710)
     .onChange(of: useClassicIcon, initial: true) {
       if useClassicIcon && classicIcon == nil { useClassicIcon = false }
       NSApp.applicationIconImage = iconOverride
     }
     .commands {
-      SidebarCommands()
+      CommandGroup(replacing: .sidebar) {
+        Button(workspace.sidebarVisible ? "隐藏侧边栏" : "显示侧边栏") {
+          withAnimation(.easeInOut(duration: 0.16)) { workspace.sidebarVisible.toggle() }
+        }.keyboardShortcut("s", modifiers: [.command, .control])
+      }
       UninstallCommands(workspace: workspace, model: workspace.uninstall)
       CommandGroup(replacing: .appInfo) {
         Button("关于\(title)") {
@@ -49,6 +59,11 @@ struct ManagementApp: App {
           }
           Divider()
         #endif
+        Picker("外观材质", selection: $glassMaterialRaw) {
+          ForEach(GlassMaterial.allCases) { item in
+            Text(item.title).tag(item.rawValue)
+          }
+        }.pickerStyle(.menu)
         Picker("应用图标", selection: $useClassicIcon) {
           iconLabel("海湾白帆（默认）", image: NSImage(named: "AppIcon")).tag(false)
           if let classicIcon { iconLabel("折纸 T", image: classicIcon).tag(true) }
@@ -133,50 +148,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct Shell: View {
   @ObservedObject var workspace: Workspace
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @State private var targeted = false
+  @State private var sidebarWidth: CGFloat = 204
+  @State private var dragStartWidth: CGFloat?
+
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
+
+  private var currentDestination: Destination {
+    workspace.selection ?? .disks
+  }
+
+  private var headerInfo: (title: String, symbol: String, color: Color) {
+    let dest = currentDestination
+    let color = palette.iconColor(for: dest)
+    switch dest {
+    case .overview: return ("本机概览", "desktopcomputer", color)
+    case .disks:
+      if let run = workspace.active { return (run.name, "chart.pie", color) }
+      return ("磁盘空间", "chart.pie", color)
+    case .uninstall: return ("应用卸载", "app.dashed", color)
+    case .caches: return ("缓存清理", "eraser", color)
+    case .visibility: return ("隐藏文件管理", "eye.slash", color)
+    case .tool(let kind): return (kind.title, kind.symbol, color)
+    }
+  }
 
   var body: some View {
-    NavigationSplitView {
-      List(selection: $workspace.selection) {
-        Label("本机概览", systemImage: "desktopcomputer").tag(Destination.overview)
-        Section("工具") {
-          Label("磁盘空间", systemImage: "chart.pie").tag(Destination.disks)
-          Label("应用卸载", systemImage: "app.dashed").tag(Destination.uninstall)
-          Label("缓存清理", systemImage: "eraser").tag(Destination.caches)
-          Label("隐藏文件管理", systemImage: "eye.slash").tag(Destination.visibility)
+    let effective = material.effective(reduceTransparency: reduceTransparency)
+    ZStack {
+      GlassWindowBackdrop(dark: scheme == .dark, material: effective)
+        .ignoresSafeArea()
+
+      HStack(spacing: 0) {
+        if workspace.sidebarVisible {
+          SidebarView(workspace: workspace, palette: palette)
+            .frame(width: sidebarWidth)
+            .background(palette.sidebarTint)
+            .overlay(alignment: .trailing) {
+              Rectangle()
+                .fill(palette.hair)
+                .frame(width: 1)
+                .overlay {
+                  Color.clear
+                    .frame(width: 7)
+                    .contentShape(Rectangle())
+                    .onHover { inside in
+                      if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                    }
+                    .gesture(
+                      DragGesture(coordinateSpace: .global)
+                        .onChanged { value in
+                          let base = dragStartWidth ?? sidebarWidth
+                          dragStartWidth = base
+                          sidebarWidth = min(265, max(165, base + value.translation.width))
+                        }
+                        .onEnded { _ in dragStartWidth = nil }
+                    )
+                }
+            }
         }
-        Section("专项清理") {
-          ForEach(workspace.visibleTools.filter { !$0.inventory }) { kind in
-            Label(kind.title, systemImage: kind.symbol).tag(Destination.tool(kind))
-          }
-        }
-        Section("系统管理") {
-          ForEach([ToolKind.startup, .permissions]) { kind in
-            Label(kind.title, systemImage: kind.symbol).tag(Destination.tool(kind))
-          }
+
+        VStack(spacing: 0) {
+          ContentHeader(
+            workspace: workspace,
+            palette: palette,
+            info: headerInfo
+          )
+          detailView
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.contentTint)
         }
       }
-      .navigationSplitViewColumnWidth(min: 155, ideal: 185, max: 265)
-    } detail: {
-      switch workspace.selection {
-      case .overview: Overview(workspace: workspace)
-      case .uninstall:
-        UninstallView(model: workspace.uninstall, reminders: workspace.reminders, showPermissions: $workspace.showPermissions)
-      case .caches: CacheView(model: workspace.caches)
-      case .visibility: VisibilityView(model: workspace.visibility)
-      case .tool(let kind):
-        if kind.inventory {
-          InventoryView(model: workspace.tools.inventory(kind)).id(kind)
-        } else {
-          ToolView(model: workspace.tools.model(kind)).id(kind)
-        }
-      default:
-        if let run = workspace.active {
-          ScanScreen(workspace: workspace, run: run).id(run.id)
-        } else {
-          DiskHome(workspace: workspace)
-        }
-      }
+      .ignoresSafeArea(.container, edges: .top)
     }
     .overlay {
       if targeted {
@@ -224,28 +272,579 @@ struct Shell: View {
       Task { await workspace.refresh() }
     }
   }
+
+  @ViewBuilder private var detailView: some View {
+    switch workspace.selection {
+    case .overview:
+      Overview(workspace: workspace)
+    case .uninstall:
+      UninstallView(
+        model: workspace.uninstall, reminders: workspace.reminders,
+        showPermissions: $workspace.showPermissions)
+    case .caches:
+      CacheView(model: workspace.caches)
+    case .visibility:
+      VisibilityView(model: workspace.visibility)
+    case .tool(let kind):
+      if kind.inventory {
+        InventoryView(model: workspace.tools.inventory(kind)).id(kind)
+      } else {
+        ToolView(model: workspace.tools.model(kind)).id(kind)
+      }
+    default:
+      if let run = workspace.active {
+        ScanScreen(workspace: workspace, run: run).id(run.id)
+      } else {
+        DiskHome(workspace: workspace)
+      }
+    }
+  }
+}
+
+private struct SidebarView: View {
+  @ObservedObject var workspace: Workspace
+  let palette: GlassPalette
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ZStack {
+        WindowDragArea()
+        HStack {
+          Spacer()
+          Button {
+            withAnimation(.easeInOut(duration: 0.16)) { workspace.sidebarVisible = false }
+          } label: {
+            Image(systemName: "sidebar.left")
+              .font(.system(size: 14, weight: .medium))
+              .foregroundStyle(palette.subtitleText)
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .glassPill()
+          .help("隐藏侧边栏  ⌃⌘S")
+        }
+        .padding(.leading, 76)
+        .padding(.trailing, 12)
+      }
+      .frame(height: 46)
+
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(alignment: .leading, spacing: 2) {
+          navRow("本机概览", symbol: "desktopcomputer", destination: .overview)
+
+          sectionHeader("工具")
+          navRow("磁盘空间", symbol: "chart.pie", destination: .disks)
+          navRow("应用卸载", symbol: "app.dashed", destination: .uninstall)
+          navRow("缓存清理", symbol: "eraser", destination: .caches)
+          navRow("隐藏文件管理", symbol: "eye.slash", destination: .visibility)
+
+          HStack {
+            Text("专项清理")
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(palette.quietText)
+            Spacer()
+            Menu {
+              Text("显示附加功能")
+              ForEach(ToolKind.optionalTools) { kind in
+                Toggle(
+                  kind.title,
+                  isOn: Binding(
+                    get: { workspace.enabledExtras.contains(kind) },
+                    set: { workspace.setExtra(kind, visible: $0) }
+                  ))
+              }
+            } label: {
+              Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(palette.quietText)
+                .frame(width: 24, height: 20)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("专项工具 · 显示附加功能")
+          }
+          .padding(.horizontal, 10)
+          .padding(.top, 16)
+          .padding(.bottom, 4)
+
+          ForEach(workspace.visibleTools.filter { !$0.inventory }) { kind in
+            navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+          }
+
+          sectionHeader("系统管理")
+          ForEach([ToolKind.startup, .permissions]) { kind in
+            navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+          }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 4)
+        .padding(.bottom, 20)
+      }
+    }
+  }
+
+  private func sectionHeader(_ title: String) -> some View {
+    Text(title)
+      .font(.system(size: 12, weight: .medium))
+      .foregroundStyle(palette.quietText)
+      .padding(.horizontal, 10)
+      .padding(.top, 16)
+      .padding(.bottom, 4)
+  }
+
+  private func navRow(_ title: String, symbol: String, destination: Destination) -> some View {
+    SidebarRowButton(
+      title: title,
+      symbol: symbol,
+      tint: palette.iconColor(for: destination),
+      selected: (workspace.selection ?? .disks) == destination,
+      palette: palette
+    ) {
+      workspace.selection = destination
+    }
+  }
+}
+
+private struct SidebarRowButton: View {
+  let title: String
+  let symbol: String
+  let tint: Color
+  let selected: Bool
+  let palette: GlassPalette
+  let action: () -> Void
+  @State private var hovered = false
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 9) {
+        Image(systemName: symbol)
+          .font(.system(size: 15, weight: selected ? .semibold : .regular))
+          .foregroundStyle(tint)
+          .frame(width: 20)
+        Text(title)
+          .font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+          .foregroundStyle(.primary)
+          .lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 34)
+      .background(
+        selected ? palette.navSelection : (hovered ? palette.hoverFill : .clear),
+        in: RoundedRectangle(cornerRadius: 10)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+    .buttonStyle(.plain)
+    .onHover { hovered = $0 }
+  }
+}
+
+private struct ContentHeader: View {
+  @ObservedObject var workspace: Workspace
+  let palette: GlassPalette
+  let info: (title: String, symbol: String, color: Color)
+
+  var body: some View {
+    ZStack {
+      WindowDragArea()
+      HStack(spacing: 10) {
+        if !workspace.sidebarVisible {
+          Spacer().frame(width: 68)
+          Button {
+            withAnimation(.easeInOut(duration: 0.16)) { workspace.sidebarVisible = true }
+          } label: {
+            Image(systemName: "sidebar.left")
+              .font(.system(size: 14, weight: .medium))
+              .foregroundStyle(palette.subtitleText)
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .glassPill()
+          .help("显示侧边栏  ⌃⌘S")
+        }
+
+        if workspace.active != nil {
+          Button {
+            workspace.showDisks()
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: "chevron.backward")
+                .font(.system(size: 12, weight: .semibold))
+              Text("磁盘列表")
+                .font(.system(size: 13, weight: .medium))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 11)
+            .frame(height: 32)
+          }
+          .buttonStyle(.plain)
+          .glassPill()
+          .help("返回磁盘列表，保留这次扫描  ⌘1")
+        }
+
+        HStack(spacing: 7) {
+          Image(systemName: info.symbol)
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(info.color)
+          Text(info.title)
+            .font(.system(size: 16, weight: .semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        .allowsHitTesting(false)
+
+        Spacer(minLength: 8)
+
+        headerActions
+      }
+      .padding(.horizontal, 16)
+    }
+    .frame(height: 46)
+    .background(palette.chromeTint)
+    .overlay(alignment: .bottom) {
+      Rectangle().fill(palette.line).frame(height: 1)
+    }
+  }
+
+  @ViewBuilder private var headerActions: some View {
+    switch workspace.selection ?? .disks {
+    case .overview:
+      EmptyView()
+    case .disks:
+      if let run = workspace.active {
+        ScanToolbarActions(workspace: workspace, run: run, palette: palette)
+      } else {
+        ToolbarPillGroup {
+          ToolbarIconButton(symbol: "arrow.clockwise", tint: palette.iconBlue, help: "刷新容量  ⌘R") {
+            Task { await workspace.refresh() }
+          }
+        }
+      }
+    case .uninstall:
+      UninstallToolbarActions(model: workspace.uninstall, palette: palette)
+    case .caches:
+      CacheToolbarActions(model: workspace.caches, palette: palette)
+    case .visibility:
+      VisibilityToolbarActions(model: workspace.visibility, palette: palette)
+    case .tool(let kind):
+      if kind.inventory {
+        InventoryToolbarActions(model: workspace.tools.inventory(kind), palette: palette)
+      } else {
+        ToolToolbarActions(model: workspace.tools.model(kind), palette: palette)
+      }
+    }
+  }
+}
+
+private struct ToolbarPillGroup<Content: View>: View {
+  @ViewBuilder let content: Content
+  var body: some View {
+    HStack(spacing: 2) {
+      content
+    }
+    .padding(.horizontal, 4)
+    .padding(.vertical, 2)
+    .glassPill()
+  }
+}
+
+private struct ToolbarIconButton: View {
+  let symbol: String
+  var tint: Color? = nil
+  var help: String
+  var destructiveHover = false
+  var disabled = false
+  let action: () -> Void
+  @State private var hovered = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  var body: some View {
+    let palette = GlassPalette(
+      scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 14.5, weight: .medium))
+        .foregroundStyle(
+          hovered && destructiveHover
+            ? Color.red
+            : (tint ?? (hovered ? Color.primary : palette.subtitleText))
+        )
+        .frame(width: 32, height: 30)
+        .background(hovered && !disabled ? palette.hoverFill : .clear, in: Circle())
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .disabled(disabled)
+    .opacity(disabled ? 0.38 : 1)
+    .onHover { hovered = $0 }
+    .help(help)
+  }
+}
+
+private struct ScanToolbarActions: View {
+  @ObservedObject var workspace: Workspace
+  @ObservedObject var run: ScanModel
+  let palette: GlassPalette
+
+  var body: some View {
+    ToolbarPillGroup {
+      if workspace.scans.count > 1 {
+        Menu {
+          ForEach(workspace.scans) { other in
+            Button {
+              workspace.show(other)
+            } label: {
+              Label(other.root.path, systemImage: other.id == run.id ? "checkmark" : "folder")
+            }
+          }
+        } label: {
+          Image(systemName: "list.bullet")
+            .font(.system(size: 14.5, weight: .medium))
+            .foregroundStyle(palette.subtitleText)
+            .frame(width: 32, height: 30)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("切换扫描")
+      }
+      if run.volume == nil {
+        let pinned = workspace.favorites.contains(run.root.path)
+        ToolbarIconButton(
+          symbol: pinned ? "star.fill" : "star",
+          tint: palette.iconOrange,
+          help: pinned ? "取消收藏" : "收藏文件夹"
+        ) {
+          workspace.pin(run.root.path)
+        }
+      }
+      if run.page != nil {
+        ToolbarIconButton(
+          symbol: "arrow.clockwise",
+          tint: palette.iconBlue,
+          help: "重新扫描  ⌘R",
+          disabled: run.busy
+        ) {
+          run.rescan()
+        }
+      }
+      ToolbarIconButton(
+        symbol: "folder.badge.plus",
+        tint: palette.iconBlue,
+        help: "扫描文件夹…  ⌘O"
+      ) {
+        workspace.choose()
+      }
+      if run.page != nil || run.failure != nil {
+        ToolbarIconButton(
+          symbol: "xmark.circle",
+          help: "关闭扫描并释放结果",
+          destructiveHover: true,
+          disabled: run.busy
+        ) {
+          workspace.close(run)
+        }
+      }
+    }
+  }
+}
+
+private struct UninstallToolbarActions: View {
+  @ObservedObject var model: UninstallModel
+  let palette: GlassPalette
+
+  var body: some View {
+    ToolbarPillGroup {
+      ToolbarIconButton(
+        symbol: "plus", tint: palette.iconBlue, help: "选择应用、插件或小组件", disabled: model.busy
+      ) {
+        model.choose()
+      }
+      ToolbarIconButton(
+        symbol: "arrow.clockwise", tint: palette.iconBlue, help: "刷新清单和关联文件  ⌘R",
+        disabled: model.busy
+      ) {
+        model.refresh()
+        model.recheck()
+      }
+      ToolbarIconButton(
+        symbol: "slider.horizontal.3", help: "保护列表与智能提醒", disabled: model.busy
+      ) {
+        model.showSettings = true
+      }
+    }
+  }
+}
+
+private struct CacheToolbarActions: View {
+  @ObservedObject var model: CacheModel
+  let palette: GlassPalette
+
+  var body: some View {
+    ToolbarPillGroup {
+      ToolbarIconButton(
+        symbol: "slider.horizontal.3", help: "选择缓存类型和时间范围", disabled: model.busy
+      ) {
+        model.showOptions = true
+      }
+      ToolbarIconButton(
+        symbol: "arrow.clockwise", tint: palette.iconBlue, help: "重新扫描  ⌘R",
+        disabled: model.busy
+      ) {
+        model.scan()
+      }
+      Menu {
+        if model.report != nil {
+          Button("关闭并释放扫描结果") { model.release() }
+          Divider()
+        }
+        Button("刷新 DNS 缓存…") { model.pendingFlush = .dns }
+        Button("刷新磁盘读缓存…") { model.pendingFlush = .disk }
+      } label: {
+        Image(systemName: "ellipsis.circle")
+          .font(.system(size: 14.5, weight: .medium))
+          .foregroundStyle(palette.subtitleText)
+          .frame(width: 32, height: 30)
+      }
+      .menuStyle(.borderlessButton)
+      .menuIndicator(.hidden)
+      .fixedSize()
+      .disabled(model.busy)
+      .help("其他缓存")
+    }
+  }
+}
+
+private struct VisibilityToolbarActions: View {
+  @ObservedObject var model: VisibilityModel
+  let palette: GlassPalette
+
+  var body: some View {
+    ToolbarPillGroup {
+      ToolbarIconButton(
+        symbol: "arrow.clockwise", tint: palette.iconBlue, help: "刷新显示状态  ⌘R",
+        disabled: model.busy || model.restarting
+      ) {
+        model.refresh()
+      }
+    }
+  }
+}
+
+private struct ToolToolbarActions: View {
+  @ObservedObject var model: ToolModel
+  let palette: GlassPalette
+
+  var body: some View {
+    if model.kind == .browser || model.page != nil || model.result != nil {
+      ToolbarPillGroup {
+        if model.kind == .browser {
+          ToolbarIconButton(symbol: "globe", tint: palette.iconSea, help: "管理 Cookie 和网站数据") {
+            model.showBrowserGuide = true
+          }
+        }
+        if model.page != nil || model.result != nil {
+          ToolbarIconButton(
+            symbol: "slider.horizontal.3", help: "关闭并释放结果，返回扫描选项", disabled: !model.ready
+          ) {
+            model.close()
+          }
+          ToolbarIconButton(
+            symbol: "arrow.clockwise", tint: palette.iconBlue, help: "重新扫描  ⌘R",
+            disabled: !model.canScan
+          ) {
+            model.scan()
+          }
+        }
+      }
+    }
+  }
+}
+
+private struct InventoryToolbarActions: View {
+  @ObservedObject var model: InventoryModel
+  let palette: GlassPalette
+
+  var body: some View {
+    ToolbarPillGroup {
+      ToolbarIconButton(
+        symbol: "arrow.clockwise", tint: palette.iconBlue, help: "重新读取  ⌘R",
+        disabled: model.loading
+      ) {
+        model.refresh()
+      }
+    }
+  }
 }
 
 private struct Overview: View {
   @ObservedObject var workspace: Workspace
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   private let info = ProcessInfo.processInfo
 
   var body: some View {
-    Form {
-      Section("这台 Mac") {
-        LabeledContent("名称", value: Host.current().localizedName ?? "Mac")
-        LabeledContent("系统版本", value: info.operatingSystemVersionString)
-        LabeledContent("处理器", value: "\(info.processorCount) 个逻辑核心")
-        LabeledContent(
-          "内存", value: ByteCountFormatter.string(fromByteCount: Int64(info.physicalMemory), countStyle: .memory))
-      }
-      Section("存储") {
-        ForEach(workspace.volumes) { volume in
-          LabeledContent(volume.name, value: "\(sizeText(volume.available)) 可用 / \(sizeText(volume.total))")
+    let palette = GlassPalette(
+      scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("这台 Mac").font(.headline)
+          VStack(spacing: 0) {
+            infoRow("名称", Host.current().localizedName ?? "Mac")
+            Divider().overlay(palette.hair)
+            infoRow("系统版本", info.operatingSystemVersionString)
+            Divider().overlay(palette.hair)
+            infoRow("处理器", "\(info.processorCount) 个逻辑核心")
+            Divider().overlay(palette.hair)
+            infoRow(
+              "内存",
+              ByteCountFormatter.string(
+                fromByteCount: Int64(info.physicalMemory), countStyle: .memory))
+          }
+          .glassCard(radius: 16)
         }
-        Button("分析磁盘空间") { workspace.showDisks() }
+
+        VStack(alignment: .leading, spacing: 10) {
+          Text("存储").font(.headline)
+          VStack(spacing: 0) {
+            ForEach(workspace.volumes) { volume in
+              infoRow(
+                volume.name, "\(sizeText(volume.available)) 可用 / \(sizeText(volume.total))")
+              Divider().overlay(palette.hair)
+            }
+            HStack {
+              Button("分析磁盘空间") { workspace.showDisks() }
+                .buttonStyle(.link)
+              Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+          }
+          .glassCard(radius: 16)
+        }
       }
+      .padding(28)
+      .frame(maxWidth: 960, alignment: .leading)
+      .frame(maxWidth: .infinity)
     }
-    .formStyle(.grouped).navigationTitle("本机概览")
+  }
+
+  private func infoRow(_ label: String, _ value: String) -> some View {
+    HStack {
+      Text(label)
+      Spacer(minLength: 16)
+      Text(value)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.trailing)
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 12)
   }
 }

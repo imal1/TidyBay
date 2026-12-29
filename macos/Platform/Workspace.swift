@@ -8,6 +8,7 @@ enum Destination: Hashable {
 @MainActor
 final class Workspace: ObservableObject {
   @Published var selection: Destination? = .disks
+  @Published var sidebarVisible = true
   @Published var showPermissions = false
   @Published var volumes: [Volume] = []
   @Published var scans: [ScanModel] = []

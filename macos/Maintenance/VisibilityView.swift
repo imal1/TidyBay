@@ -3,6 +3,13 @@ import SwiftUI
 struct VisibilityView: View {
   @ObservedObject var model: VisibilityModel
   @State private var showErrors = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -17,11 +24,11 @@ struct VisibilityView: View {
           switchRow("显示隐藏文件", symbol: "eye", value: model.reveal) {
             model.request = .set(.reveal, $0)
           }
-          Divider().padding(.leading, 48)
+          Divider().overlay(palette.hair).padding(.leading, 48)
           switchRow("隐藏桌面图标", symbol: "desktopcomputer", value: !model.showDesktop) {
             model.request = .set(.desktop, !$0)
           }
-        }.background(.background, in: RoundedRectangle(cornerRadius: 10))
+        }.glassCard(radius: 14)
           .disabled(model.restarting)
         if let note = model.finderNote {
           Text(note).font(.callout).foregroundStyle(.secondary)
@@ -49,7 +56,7 @@ struct VisibilityView: View {
           }.buttonStyle(.link)
         }
       }.padding(.horizontal, 22).padding(.vertical, 18)
-      Divider()
+      Rectangle().fill(palette.line).frame(height: 1)
       List(model.items, selection: $model.selected) { item in
         HStack(spacing: 12) {
           Image(systemName: item.directory ? "folder" : "doc")
@@ -73,9 +80,15 @@ struct VisibilityView: View {
           } label: {
             Image(systemName: "magnifyingglass")
           }.buttonStyle(.borderless).help("在访达中显示")
-        }.contentShape(Rectangle()).tag(item.id).help(item.path).padding(.vertical, 5)
+        }
+        .contentShape(Rectangle())
+        .tag(item.id)
+        .help(item.path)
+        .padding(.vertical, 5)
+        .listRowBackground(Color.clear)
       }
       .listStyle(.inset)
+      .scrollContentBackground(.hidden)
       .disabled(model.busy)
       .overlay {
         if model.busy {
@@ -89,7 +102,7 @@ struct VisibilityView: View {
           }.allowsHitTesting(false)
         }
       }
-      Divider()
+      Rectangle().fill(palette.line).frame(height: 1)
       HStack(spacing: 12) {
         Text("已选 \(model.selected.count) / \(model.items.count) 项").monospacedDigit()
           .foregroundStyle(.secondary)
@@ -110,15 +123,6 @@ struct VisibilityView: View {
         }
         .buttonStyle(.borderedProminent).disabled(model.changeable(true).isEmpty)
       }.disabled(model.busy).padding(16)
-    }
-    .navigationTitle("隐藏文件管理")
-    .toolbar {
-      Button {
-        model.refresh()
-      } label: {
-        Label("刷新", systemImage: "arrow.clockwise")
-      }
-      .disabled(model.busy || model.restarting).help("刷新显示状态  ⌘R")
     }
     .onAppear { model.refreshFinder() }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))

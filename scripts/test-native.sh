@@ -6,7 +6,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo build --locked -p desktop-bridge
 xcrun swiftc -parse-as-library -swift-version 5 \
     -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" \
-    -import-objc-header macos/Bridge.h macos/Platform/{Storage,Workspace}.swift macos/Disk/*.swift macos/Uninstall/*.swift macos/Maintenance/*.swift macos/Tools/*.swift \
+    -import-objc-header macos/Bridge.h macos/Platform/{Storage,Theme,Workspace}.swift macos/Disk/*.swift macos/Uninstall/*.swift macos/Maintenance/*.swift macos/Tools/*.swift \
     tests/NativeSmoke.swift tests/UninstallModelSmoke.swift tests/MaintenanceSmoke.swift tests/ToolsSmoke.swift -L target/debug -ldesktop_bridge -o target/native-smoke
 target/native-smoke
 

@@ -68,7 +68,13 @@ struct InventoryView: View {
   @State private var loginRequest = false
   @State private var recordRequest = false
   @State private var selfLogin: SMAppService.Status = .notRegistered
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   private var startup: Bool { model.kind == .startup }
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -109,11 +115,10 @@ struct InventoryView: View {
             )
             .labelsHidden().toggleStyle(.switch).accessibilityLabel("登录时打开 TidyBay")
             .disabled(selfLogin == .notFound)
-          }.padding(.horizontal, 12).padding(.vertical, 9).background(
-            .quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9))
+          }.padding(.horizontal, 14).padding(.vertical, 10).glassCard(radius: 12)
         }
         HStack(spacing: 10) {
-          TextField("搜索名称、标识符或路径", text: $model.query).textFieldStyle(.roundedBorder)
+          GlassSearchField(placeholder: "搜索名称、标识符或路径", text: $model.query)
           Picker("类别", selection: $model.category) {
             Text("全部类别").tag("")
             ForEach(model.categories, id: \.self) { Text($0).tag($0) }
@@ -125,7 +130,7 @@ struct InventoryView: View {
           }
         }
       }.padding(.horizontal, 20).padding(.vertical, 16)
-      Divider()
+      Rectangle().fill(palette.line).frame(height: 1)
       let rows = model.visible
       List(rows.indices, id: \.self) { i in
         let item = rows[i]
@@ -177,30 +182,25 @@ struct InventoryView: View {
           }
           Button(startup ? "管理…" : "查看授权…") { openSettings(item.key) }.buttonStyle(.bordered)
             .fixedSize()
-        }.padding(.vertical, 6).help(item.path ?? item.identifier)
-      }.listStyle(.inset).overlay {
+        }.padding(.vertical, 6).help(item.path ?? item.identifier).listRowBackground(Color.clear)
+      }
+      .listStyle(.inset)
+      .scrollContentBackground(.hidden)
+      .overlay {
         if model.loading && model.report == nil {
           ProgressView("正在读取\(model.kind.title)…")
         } else if rows.isEmpty {
           Text("没有符合条件的项目").foregroundStyle(.secondary)
         }
       }
-      Divider()
+      Rectangle().fill(palette.line).frame(height: 1)
       HStack {
         Text("\(rows.count) / \(model.report?.entries.count ?? 0) 项").monospacedDigit()
         if model.loading { ProgressView().controlSize(.small) }
         Spacer()
         Text(startup ? "第三方项目由系统设置管理。" : (model.showRecords ? "未显示记录的项目请到系统设置核对。" : "用途声明不代表已经授权。"))
       }.font(.callout).foregroundStyle(.secondary).padding(14)
-    }.navigationTitle(model.kind.title)
-      .toolbar {
-        Button {
-          model.refresh()
-          updateLogin()
-        } label: {
-          Label("刷新", systemImage: "arrow.clockwise")
-        }.disabled(model.loading).help("重新读取  ⌘R")
-      }
+    }
       .onAppear {
         updateLogin()
         if model.report == nil { model.refresh() }

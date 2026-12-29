@@ -6,8 +6,13 @@ struct ToolView: View {
   @State private var preview: URL?
   @State private var issues: [String] = []
   @State private var showIssues = false
-  @State private var browser = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   private var kind: ToolKind { model.kind }
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -31,40 +36,18 @@ struct ToolView: View {
       } else {
         welcome
       }
-    }.navigationTitle(kind.title)
-      .toolbar {
-        if kind == .browser {
-          Button {
-            browser = true
-          } label: {
-            Label("管理 Cookie…", systemImage: "globe")
-          }.help("管理 Cookie 和网站数据")
-        }
-        if model.page != nil || model.result != nil {
-          Button {
-            model.close()
-          } label: {
-            Label("返回扫描选项", systemImage: "slider.horizontal.3")
-          }
-          .help("关闭并释放结果，返回扫描选项").disabled(!model.ready)
-          Button {
-            model.scan()
-          } label: {
-            Label("重新扫描", systemImage: "arrow.clockwise")
-          }
-          .help("重新扫描  ⌘R").disabled(!model.canScan)
-        }
-      }
-      .sheet(item: $model.reviewing) { ToolReview(model: model, action: $0) }
+    }
+    .sheet(item: $model.reviewing) { ToolReview(model: model, action: $0) }
       .sheet(isPresented: $showIssues) { ToolNotices(issues: issues) }
-      .sheet(isPresented: $browser) { BrowserGuide() }
+      .sheet(isPresented: $model.showBrowserGuide) { BrowserGuide() }
       .quickLookPreview($preview)
       .onChange(of: model.query) { _, _ in model.filter() }
   }
 
   private var welcome: some View {
     VStack(spacing: 16) {
-      Image(systemName: kind.symbol).font(.system(size: 42, weight: .light)).foregroundStyle(.tint)
+      Image(systemName: kind.symbol).font(.system(size: 42, weight: .light))
+        .foregroundStyle(palette.iconColor(for: kind))
       Text(kind.title).font(.title.bold())
       Text(kind.summary).font(.body).foregroundStyle(.secondary)
         .multilineTextAlignment(.center).lineSpacing(3)
@@ -84,7 +67,7 @@ struct ToolView: View {
         }
       }
       HStack(spacing: 12) {
-        if kind == .browser { Button("管理 Cookie…") { browser = true } }
+        if kind == .browser { Button("管理 Cookie…") { model.showBrowserGuide = true } }
         if kind == .messenger { Button("磁盘访问权限…") { SystemAction.permissions() } }
         Button(kind == .duplicates && model.roots.isEmpty ? "选择查重目录…" : "开始扫描") {
           if kind == .duplicates && model.roots.isEmpty {
@@ -198,16 +181,20 @@ struct ToolView: View {
             Label("\(page.skipped) 处提示", systemImage: "exclamationmark.triangle")
           }.fixedSize()
         }
-        if kind == .browser { Button("Cookie…") { browser = true } }
+        if kind == .browser { Button("Cookie…") { model.showBrowserGuide = true } }
         Button("扫描选项…") { model.close() }.disabled(!model.ready)
       }
       filters(page)
     }.padding(.horizontal, 18).padding(.vertical, 14)
-    Divider()
+    Rectangle().fill(palette.line).frame(height: 1)
     List(page.rows) { item in
       ToolItemView(row: item, kind: kind, preview: $preview, change: model.change)
         .disabled(!model.ready)
-    }.listStyle(.inset).id(page.offset)
+        .listRowBackground(Color.clear)
+    }
+    .listStyle(.inset)
+    .scrollContentBackground(.hidden)
+    .id(page.offset)
       .overlay {
         if page.rows.isEmpty {
           VStack(spacing: 10) {
@@ -222,43 +209,45 @@ struct ToolView: View {
           }
         }
       }
-    Divider()
-    HStack(spacing: 10) {
-      if page.canSelect {
-        Button(kind == .duplicates ? "选择多余副本" : "选择可批量处理项") {
-          model.change(["kind": "visible", "on": true])
+    Rectangle().fill(palette.line).frame(height: 1)
+    VStack(spacing: 0) {
+      HStack(spacing: 10) {
+        if page.canSelect {
+          Button(kind == .duplicates ? "选择多余副本" : "选择可批量处理项") {
+            model.change(["kind": "visible", "on": true])
+          }
+          .help("只影响当前筛选结果，需逐项核对的项目会保留")
+        } else if page.selected > page.outside {
+          Button("取消当前结果勾选") { model.change(["kind": "visible", "on": false]) }
         }
-        .help("只影响当前筛选结果，需逐项核对的项目会保留")
-      } else if page.selected > page.outside {
-        Button("取消当前结果勾选") { model.change(["kind": "visible", "on": false]) }
-      }
-      Button("清空选择") { model.change(["kind": "clear"]) }.disabled(page.selected == 0)
-      Spacer()
-      ToolPages(page: page) { model.load($0) }
-    }.disabled(!model.ready).padding(.horizontal, 16).padding(.top, 10)
-    HStack(spacing: 10) {
-      Text("已选 \(page.selected) 项 · \(sizeText(page.selectedBytes))").monospacedDigit().lineLimit(1)
-      if page.outside > 0 { Text("含筛选外 \(page.outside) 项").font(.caption).foregroundStyle(.orange) }
-      Spacer(minLength: 0)
-      HStack(spacing: 8) {
-        if kind == .messenger {
-          Button("导出…") { model.request(.export) }
-          Button("迁移…") { model.request(.transfer) }.disabled(page.exportOnly)
-        }
-        if kind == .downloads { Button("分类整理…") { model.request(.sort) } }
-        Button {
-          model.request(.trash)
-        } label: {
-          Label("移到废纸篓…", systemImage: "trash")
-        }
-        .buttonStyle(.borderedProminent).disabled(page.exportOnly)
-      }.fixedSize().disabled(page.selected == 0 || !model.ready)
-    }.padding(.horizontal, 16).padding(.vertical, 12)
+        Button("清空选择") { model.change(["kind": "clear"]) }.disabled(page.selected == 0)
+        Spacer()
+        ToolPages(page: page) { model.load($0) }
+      }.disabled(!model.ready).padding(.horizontal, 16).padding(.top, 10)
+      HStack(spacing: 10) {
+        Text("已选 \(page.selected) 项 · \(sizeText(page.selectedBytes))").monospacedDigit().lineLimit(1)
+        if page.outside > 0 { Text("含筛选外 \(page.outside) 项").font(.caption).foregroundStyle(.orange) }
+        Spacer(minLength: 0)
+        HStack(spacing: 8) {
+          if kind == .messenger {
+            Button("导出…") { model.request(.export) }
+            Button("迁移…") { model.request(.transfer) }.disabled(page.exportOnly)
+          }
+          if kind == .downloads { Button("分类整理…") { model.request(.sort) } }
+          Button {
+            model.request(.trash)
+          } label: {
+            Label("移到废纸篓…", systemImage: "trash")
+          }
+          .buttonStyle(.borderedProminent).disabled(page.exportOnly)
+        }.fixedSize().disabled(page.selected == 0 || !model.ready)
+      }.padding(.horizontal, 16).padding(.vertical, 12)
+    }
   }
 
   private func filters(_ page: ToolPage) -> some View {
     HStack(spacing: 8) {
-      TextField("搜索", text: $model.query.text).textFieldStyle(.roundedBorder)
+      GlassSearchField(placeholder: "搜索名称、类型或路径", text: $model.query.text)
         .help("搜索名称、来源、账号或路径")
       if page.sources.count > 1 && kind != .developer && kind != .leftovers {
         Picker("来源", selection: $model.query.source) {

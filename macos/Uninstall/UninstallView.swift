@@ -7,11 +7,18 @@ struct UninstallView: View {
   @Binding var showPermissions: Bool
   @AppStorage(DiskAccess.includeProtected) private var includeProtected = false
   @State private var previewURL: URL?
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     HStack(spacing: 0) {
-      library.frame(width: 250)
-      Divider()
+      library.frame(width: 256)
+      Rectangle().fill(palette.line).frame(width: 1)
       VStack(spacing: 0) {
         if !includeProtected {
           HStack {
@@ -48,25 +55,6 @@ struct UninstallView: View {
           empty
         }
       }.frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
-    }
-    .navigationTitle("应用卸载")
-    .toolbar {
-      Button {
-        model.choose()
-      } label: {
-        Label("选择应用…", systemImage: "plus")
-      }.help("选择应用、插件或小组件").disabled(model.busy)
-      Button {
-        model.refresh()
-        model.recheck()
-      } label: {
-        Label("重新查找", systemImage: "arrow.clockwise")
-      }.disabled(model.busy).help("刷新清单和关联文件  ⌘R")
-      Button {
-        model.showSettings = true
-      } label: {
-        Label("卸载设置", systemImage: "slider.horizontal.3")
-      }.help("保护列表与智能提醒").disabled(model.busy)
     }
     .sheet(isPresented: $model.showSettings) {
       UninstallSettings(model: model, reminders: reminders)
@@ -106,19 +94,8 @@ struct UninstallView: View {
       ) {
         ForEach(SoftwareKind.allCases, id: \.self) { Text($0.title).tag($0) }
       }.labelsHidden().pickerStyle(.segmented).padding(.top, 14).padding(.horizontal, 12)
-      HStack(spacing: 5) {
-        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-        TextField("搜索名称或标识符", text: $model.query).textFieldStyle(.plain)
-        if !model.query.isEmpty {
-          Button {
-            model.query = ""
-          } label: {
-            Image(systemName: "xmark.circle.fill")
-          }
-          .buttonStyle(.plain).foregroundStyle(.secondary).help("清除搜索")
-        }
-      }.padding(7).background(.quaternary, in: RoundedRectangle(cornerRadius: 7)).padding(
-        .horizontal, 12)
+      GlassSearchField(placeholder: "搜索名称或标识符", text: $model.query)
+        .padding(.horizontal, 12)
       let apps = model.visible
       List(apps, selection: Binding(get: { model.paths }, set: { model.select($0) })) { app in
         HStack(spacing: 10) {
@@ -136,6 +113,7 @@ struct UninstallView: View {
           }
         }
         .padding(.vertical, 4).contentShape(Rectangle()).tag(app.path)
+        .listRowBackground(Color.clear)
         .help(
           [app.path, app.identifier, model.reason(app)].compactMap { $0 }.joined(separator: "\n")
         )
@@ -146,7 +124,10 @@ struct UninstallView: View {
             Button("请求退出应用") { model.requestQuit(app) }
           }
         }
-      }.listStyle(.inset).overlay {
+      }
+      .listStyle(.inset)
+      .scrollContentBackground(.hidden)
+      .overlay {
         if apps.isEmpty {
           if model.loading {
             ProgressView().controlSize(.small)
@@ -242,14 +223,16 @@ struct UninstallView: View {
           let rows = result.items.filter { $0.owner == owner }
           if !rows.isEmpty {
             Section {
-              ForEach(rows) { item in itemRow(item) }
+              ForEach(rows) { item in itemRow(item).listRowBackground(Color.clear) }
             } header: {
               if result.apps.count > 1 { Text(result.apps[owner].name) }
             }
           }
         }
-      }.listStyle(.inset)
-      Divider()
+      }
+      .listStyle(.inset)
+      .scrollContentBackground(.hidden)
+      Rectangle().fill(palette.line).frame(height: 1)
       selectionFooter
     }
   }

@@ -46,6 +46,7 @@ final class ToolModel: ObservableObject {
   @Published var query = ToolQuery()
   @Published var error: String?
   @Published var reviewing: ToolAction?
+  @Published var showBrowserGuide = false
   @Published private(set) var lastAction: ToolAction?
   private var job: UInt64 = 0
   private var observer: Task<Void, Never>?

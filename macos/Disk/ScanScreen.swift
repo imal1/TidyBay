@@ -6,6 +6,13 @@ struct ScanScreen: View {
   @ObservedObject var run: ScanModel
   @FocusState private var focused: Bool
   @State private var dropTarget = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     Group {
@@ -22,7 +29,7 @@ struct ScanScreen: View {
       } else if let page = run.page {
         VStack(spacing: 0) {
           breadcrumb(page)
-          Divider()
+          Rectangle().fill(palette.line).frame(height: 1)
           HSplitView {
             Rings(run: run, page: page)
               .frame(minWidth: 290, idealWidth: 435, maxWidth: .infinity, maxHeight: .infinity)
@@ -30,7 +37,7 @@ struct ScanScreen: View {
             ItemList(run: run, page: page)
               .frame(minWidth: 320, idealWidth: 370, maxWidth: .infinity)
           }
-          Divider()
+          Rectangle().fill(palette.line).frame(height: 1)
           footer(page)
         }
         .focusable().focusEffectDisabled().focused($focused)
@@ -78,8 +85,12 @@ struct ScanScreen: View {
           return .handled
         }
         .onKeyPress(.escape) {
-          run.selected = nil
-          run.pointed = nil
+          if run.hasFilter {
+            run.up()
+          } else {
+            run.selected = nil
+            run.pointed = nil
+          }
           return .handled
         }
       } else {
@@ -96,55 +107,8 @@ struct ScanScreen: View {
         }
       }
     }
-    .navigationTitle(run.name)
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       Task { await run.refreshVisibleItems() }
-    }
-    .toolbar {
-      ToolbarItem(placement: .navigation) {
-        Button { workspace.showDisks() } label: {
-          Label("磁盘列表", systemImage: "chevron.backward").labelStyle(.titleAndIcon)
-        }.help("返回磁盘列表，保留这次扫描  ⌘1")
-      }
-      ToolbarItemGroup {
-        if workspace.scans.count > 1 {
-          Menu {
-            ForEach(workspace.scans) { other in
-              Button {
-                workspace.show(other)
-              } label: {
-                Label(other.root.path, systemImage: other.id == run.id ? "checkmark" : "folder")
-              }
-            }
-          } label: {
-            Label("切换扫描", systemImage: "list.bullet")
-          }.help("切换扫描")
-        }
-        if run.volume == nil {
-          Button {
-            workspace.pin(run.root.path)
-          } label: {
-            Label("收藏文件夹", systemImage: workspace.favorites.contains(run.root.path) ? "star.fill" : "star")
-          }
-        }
-        if run.page != nil {
-          Button {
-            run.rescan()
-          } label: {
-            Label("重新扫描", systemImage: "arrow.clockwise")
-          }.disabled(run.busy)
-        }
-        Button {
-          workspace.choose()
-        } label: {
-          Label("扫描文件夹…", systemImage: "folder.badge.plus")
-        }
-        if run.page != nil || run.failure != nil {
-          Button { workspace.close(run) } label: {
-            Label("关闭扫描", systemImage: "xmark.circle")
-          }.disabled(run.busy).help("关闭扫描并释放结果")
-        }
-      }
     }
     .quickLookPreview($run.previewURL)
     .confirmationDialog("以管理员权限重试受限目录？", isPresented: $run.confirmAdmin, titleVisibility: .visible) {
@@ -184,7 +148,7 @@ struct ScanScreen: View {
         Image(systemName: "chevron.right")
       }
       .disabled(run.forward.isEmpty).help("前进")
-      Divider().frame(height: 15)
+      Rectangle().fill(palette.line).frame(width: 1, height: 15)
       if page.trail.count > 2 {
         Menu("…") {
           ForEach(page.trail.dropLast(2)) { folder in
@@ -194,10 +158,12 @@ struct ScanScreen: View {
       }
       ForEach(page.trail.suffix(2)) { folder in
         Button(folder.id == 0 ? run.name : folder.name) { run.navigate(Location(folder: folder.id)) }
+          .foregroundStyle(.secondary)
           .lineLimit(1).truncationMode(.middle)
         Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
       }
       Text(page.folder.id == 0 ? run.name : page.folder.name)
+        .fontWeight(.medium)
         .lineLimit(1).truncationMode(.middle).help(page.folder.path)
       Spacer()
       Picker("统计方式", selection: $run.metric) {
@@ -208,26 +174,34 @@ struct ScanScreen: View {
           run.location.groupOffset = nil
           run.load()
         }
-    }.buttonStyle(.borderless).padding(.horizontal, 18).frame(height: 48)
+    }
+    .buttonStyle(.borderless)
+    .padding(.horizontal, 18)
+    .frame(height: 48)
   }
 
   private func footer(_ page: DiskPage) -> some View {
-    HStack(spacing: 12) {
+    let hasItems = !run.collection.items.isEmpty
+    return HStack(spacing: 12) {
       Text("\(page.totals.files) 个文件 · \(page.totals.folders) 个文件夹")
-        .foregroundStyle(.secondary).lineLimit(1)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
       if page.totals.inaccessible > 0 || page.totals.otherMounts > 0 {
         Button {
           run.showIssues = true
         } label: {
           Label(
-            "已跳过 \(page.totals.inaccessible + page.totals.otherMounts) 项", systemImage: "exclamationmark.triangle")
+            "已跳过 \(page.totals.inaccessible + page.totals.otherMounts) 项",
+            systemImage: "exclamationmark.triangle"
+          )
         }.buttonStyle(.borderless)
       }
       if run.volume != nil {
         Button {
           run.showSpace = true
         } label: {
-          Image(systemName: "info.circle")
+          Image(systemName: "info.circle").foregroundStyle(palette.iconBlue)
         }
         .buttonStyle(.borderless).help("空间与快照")
       }
@@ -236,12 +210,26 @@ struct ScanScreen: View {
         run.showCollector = true
       } label: {
         Label(
-          run.collection.items.isEmpty
-            ? "待清理" : "待清理 \(run.collection.items.count) 项 · \(sizeText(run.collection.allocated))",
-          systemImage: "tray")
+          hasItems
+            ? "待清理 \(run.collection.items.count) 项 · \(sizeText(run.collection.allocated))"
+            : "待清理",
+          systemImage: "tray"
+        )
+        .font(.system(size: 13, weight: hasItems ? .semibold : .medium))
+        .monospacedDigit()
+        .padding(.horizontal, 14)
+        .frame(height: 34)
       }
-      .controlSize(.large)
-      .overlay { if dropTarget { RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2) } }
+      .buttonStyle(.plain)
+      .background(hasItems ? palette.selectedFill : palette.glassControlFill, in: Capsule())
+      .overlay(
+        Capsule().strokeBorder(
+          dropTarget ? Color.accentColor : palette.stroke,
+          lineWidth: dropTarget ? 2 : 0.75
+        )
+      )
+      .shadow(color: Color.black.opacity(palette.dark ? 0.2 : 0.07), radius: 3, y: 1)
+      .help("待清理列表  ⌘K")
       .dropDestination(for: String.self) { tokens, _ in
         guard let token = tokens.first else { return false }
         let candidates = page.rows + page.arcs.compactMap(\.item)
@@ -251,6 +239,8 @@ struct ScanScreen: View {
       } isTargeted: {
         dropTarget = $0
       }
-    }.padding(.horizontal, 18).frame(height: 56)
+    }
+    .padding(.horizontal, 18)
+    .frame(height: 54)
   }
 }

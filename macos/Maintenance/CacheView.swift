@@ -5,6 +5,13 @@ struct CacheView: View {
   @ObservedObject var model: CacheModel
   @State private var issues: [String] = []
   @State private var showIssues = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.glassMaterial) private var material
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var palette: GlassPalette {
+    GlassPalette(scheme: scheme, material: material, reduceTransparency: reduceTransparency)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -27,29 +34,6 @@ struct CacheView: View {
         }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-    }
-    .navigationTitle("缓存清理")
-    .toolbar {
-      Button {
-        model.showOptions = true
-      } label: {
-        Label("扫描选项", systemImage: "slider.horizontal.3")
-      }.help("选择缓存类型和时间范围").disabled(model.busy)
-      Button {
-        model.scan()
-      } label: {
-        Label("重新扫描", systemImage: "arrow.clockwise")
-      }.help("重新扫描  ⌘R").disabled(model.busy)
-      Menu {
-        if model.report != nil {
-          Button("关闭并释放扫描结果") { model.release() }
-          Divider()
-        }
-        Button("刷新 DNS 缓存…") { model.pendingFlush = .dns }
-        Button("刷新磁盘读缓存…") { model.pendingFlush = .disk }
-      } label: {
-        Label("其他缓存", systemImage: "ellipsis.circle")
-      }.disabled(model.busy)
     }
     .sheet(isPresented: $model.showOptions) {
       CacheOptionsSheet(model: model, choices: model.options)
@@ -159,23 +143,26 @@ struct CacheView: View {
     }
     let groups = model.visible
     let available = groups.filter { !model.isRunning($0) }
-    HStack(spacing: 14) {
-      TextField("搜索应用、类型或路径", text: $model.query).textFieldStyle(.roundedBorder)
+    HStack(spacing: 12) {
+      GlassSearchField(placeholder: "搜索应用、类型或路径", text: $model.query)
       Picker("排序", selection: $model.sort) {
         ForEach(CacheSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
       }.fixedSize()
     }.padding(.horizontal, 22).padding(.bottom, 12)
-    Divider()
+    Rectangle().fill(palette.line).frame(height: 1)
     List(groups) { group in
       CacheGroupRow(model: model, group: group)
-    }.listStyle(.inset)
+        .listRowBackground(Color.clear)
+    }
+    .listStyle(.inset)
+    .scrollContentBackground(.hidden)
       .overlay {
         if groups.isEmpty {
           Text(report.groups.isEmpty ? "本次扫描未找到符合条件的缓存" : "未找到匹配的应用或路径")
             .foregroundStyle(.secondary)
         }
       }
-    Divider()
+    Rectangle().fill(palette.line).frame(height: 1)
     HStack(spacing: 12) {
       let all =
         !available.isEmpty
