@@ -22,18 +22,55 @@ extension NativeSmoke {
     defer { defaults.removePersistentDomain(forName: suite) }
     let workspace = Workspace(defaults: defaults)
     precondition(workspace.visibleTools == [.duplicates, .leftovers, .startup, .browser, .permissions])
-    workspace.setExtra(.browser, visible: false)
-    precondition(workspace.visibleTools.contains(.browser))
-    workspace.setExtra(.ai, visible: true, remember: false)
-    workspace.setExtra(.developer, visible: true)
+    precondition(workspace.isVisible(.caches) && workspace.isVisible(.visibility))
+    defaults.set(["developer", "messenger"], forKey: "sidebar.enabledExtras")
+    let migrated = Workspace(defaults: defaults)
+    precondition(migrated.isVisible(.tool(.developer)) && migrated.isVisible(.tool(.messenger)))
+    precondition(!migrated.isVisible(.tool(.ai)))
+    migrated.handleLaunch(["TidyBay", "--tool", "ai"])
+    precondition(migrated.selection == .tool(.ai) && migrated.isVisible(.tool(.ai)))
+    migrated.setVisible(.tool(.browser), false)
     let restored = Workspace(defaults: defaults)
-    precondition(restored.enabledExtras == [.developer])
-    restored.selection = .tool(.developer)
-    restored.setExtra(.developer, visible: false)
-    precondition(restored.selection == .disks && Workspace(defaults: defaults).enabledExtras.isEmpty)
-    for tool in ToolKind.optionalTools { workspace.setExtra(tool, visible: true) }
-    precondition(Workspace(defaults: defaults).visibleTools == ToolKind.allCases)
-    print("Optional sidebar defaults, persistence, temporary shortcuts and hiding the active tool passed")
+    precondition(restored.isVisible(.tool(.developer)) && restored.isVisible(.tool(.messenger)))
+    precondition(!restored.isVisible(.tool(.ai)) && !restored.isVisible(.tool(.browser)))
+    let configurable = [Destination.caches, .visibility] + ToolKind.allCases.map(Destination.tool)
+    for destination in configurable {
+      restored.setVisible(destination, true)
+      restored.selection = destination
+      restored.setVisible(destination, false)
+      precondition(restored.selection == .disks && !restored.isVisible(destination))
+    }
+    let hidden = Workspace(defaults: defaults)
+    precondition(configurable.allSatisfy { !hidden.isVisible($0) })
+    precondition(hidden.handleLaunch(["TidyBay", "--caches"]))
+    precondition(hidden.selection == .caches && hidden.isVisible(.caches))
+    hidden.selection = .overview
+    hidden.handleLaunch(["TidyBay", "--caches"])
+    precondition(hidden.selection == .overview)
+    precondition(!Workspace(defaults: defaults).isVisible(.caches))
+    let launch = Workspace(defaults: defaults)
+    precondition(!launch.handleLaunch(["TidyBay"]))
+    precondition(launch.handleLaunch(["TidyBay"]))
+    for destination in configurable { restored.setVisible(destination, true) }
+    let shown = Workspace(defaults: defaults)
+    precondition(configurable.allSatisfy { shown.isVisible($0) })
+    precondition(shown.visibleTools == ToolKind.allCases)
+    print("All sidebar toggles, migration, persistence, temporary launches and reopening passed")
+
+    let drive = Volume(url: URL(fileURLWithPath: "/"), name: "Test", total: 1000,
+      free: 180, available: 320, isLocal: true, readOnly: false)
+    let unknown = Volume(url: URL(fileURLWithPath: "/Volumes/Test"), name: "Other", total: 0,
+      free: 0, available: 0, isLocal: true, readOnly: false)
+    shown.volumes = [unknown]
+    precondition(shown.startupVolume == nil && MenuBarStatus.usedPercent.summary(unknown) == nil)
+    shown.volumes.append(drive)
+    precondition(MenuBarStatus.icon.summary(drive) == nil)
+    precondition(MenuBarStatus.available.summary(shown.startupVolume) == sizeText(320))
+    precondition(MenuBarStatus.usedPercent.summary(drive) == "68%")
+    precondition(MenuBarStatus.usedPercent.summary(nil) == nil)
+    precondition(AppPlacement.both.showsMenuBar && AppPlacement.menuBarOnly.showsMenuBar)
+    precondition(!AppPlacement.dockOnly.showsMenuBar)
+    print("Menu bar placement and startup volume summary agree with disk capacity passed")
 
     let first = try file("Documents/first/example.txt").deletingLastPathComponent()
     let second = try file("Documents/second/example.txt").deletingLastPathComponent()
@@ -43,7 +80,9 @@ extension NativeSmoke {
     precondition(workspace.selection == .disks && workspace.scans.count == 2)
     let a = workspace.scans[0], b = workspace.scans[1]
     precondition(workspace.active === b)
-    workspace.showDisks()
+    workspace.selection = .caches
+    workspace.setVisible(.caches, false, remember: false)
+    precondition(workspace.selection == .disks)
     precondition(workspace.active == nil && workspace.scans.count == 2)
     workspace.show(a)
     workspace.selection = .tool(.duplicates)

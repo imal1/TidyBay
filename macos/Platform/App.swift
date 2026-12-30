@@ -4,6 +4,11 @@ import SwiftUI
 @main
 struct ManagementApp: App {
   @StateObject private var workspace = Workspace()
+  @Environment(\.openWindow) private var openWindow
+  @Environment(\.dismissWindow) private var dismissWindow
+  @AppStorage(AppPlacement.key) private var placement: AppPlacement = .both
+  @AppStorage("menuBar.status") private var menuStatus: MenuBarStatus = .icon
+  @AppStorage(DiskAccess.includeProtected) private var includeProtected = false
   @AppStorage("useClassicIcon") private var useClassicIcon = false
   @AppStorage("glassMaterial") private var glassMaterialRaw = GlassMaterial.standard.rawValue
   #if arch(arm64)
@@ -19,20 +24,73 @@ struct ManagementApp: App {
 
   private func iconLabel(_ title: String, image: NSImage?) -> some View {
     Label { Text(title) } icon: {
-      if let image { Image(nsImage: image).renderingMode(.original) }
+      if let image {
+        Image(nsImage: image).renderingMode(.original).resizable().frame(width: 20, height: 20)
+      }
     }
   }
 
   var body: some Scene {
+    mainWindow
+    MenuBarExtra(isInserted: Binding(
+      get: { placement.showsMenuBar },
+      set: { inserted in
+        guard inserted != placement.showsMenuBar else { return }
+        placement = inserted ? .both : .dockOnly
+      }
+    )) {
+      QuickPanel(workspace: workspace)
+        .environment(\.glassMaterial, glassMaterial)
+    } label: {
+      MenuBarLabel(workspace: workspace, status: menuStatus)
+    }
+    .menuBarExtraStyle(.window)
+
+    Settings {
+      Form {
+        MenuBarPreferences(placement: $placement, status: $menuStatus)
+        Section("外观") {
+          Picker("外观材质", selection: $glassMaterialRaw) {
+            ForEach(GlassMaterial.allCases) { item in
+              Text(item.title).tag(item.rawValue)
+            }
+          }
+          Picker("应用图标", selection: $useClassicIcon) {
+            iconLabel("海湾白帆（默认）", image: NSImage(named: "AppIcon")).tag(false)
+            if let classicIcon { iconLabel("折纸 T", image: classicIcon).tag(true) }
+          }
+        }
+      }
+      .formStyle(.grouped)
+      .frame(width: 440, height: 330)
+    }
+  }
+
+  private var mainWindow: some Scene {
     Window(title, id: "main") {
       Shell(workspace: workspace)
         .environment(\.glassMaterial, glassMaterial)
         .frame(minWidth: 870, minHeight: 580)
-        .onAppear { delegate.workspace = workspace }
+        .onAppear { workspace.mainWindowOpen = true }
+        .onDisappear { workspace.mainWindowOpen = false }
         .onOpenURL { url in workspace.receiveFile(url) }
     }
     .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 1080, height: 710)
+    .onChange(of: placement, initial: true) {
+      delegate.apply(placement)
+      guard delegate.workspace == nil else { return }
+      delegate.workspace = workspace
+      workspace.reminders.start(workspace.uninstall)
+      // An accessory app may launch without constructing the main window.
+      Task { @MainActor in
+        if workspace.handleLaunch(CommandLine.arguments) {
+          openWindow(id: "main")
+        } else if placement == .menuBarOnly {
+          dismissWindow(id: "main")
+        }
+      }
+    }
     .onChange(of: useClassicIcon, initial: true) {
       if useClassicIcon && classicIcon == nil { useClassicIcon = false }
       NSApp.applicationIconImage = iconOverride
@@ -42,8 +100,28 @@ struct ManagementApp: App {
         Button(workspace.sidebarVisible ? "隐藏侧边栏" : "显示侧边栏") {
           withAnimation(.easeInOut(duration: 0.16)) { workspace.sidebarVisible.toggle() }
         }.keyboardShortcut("s", modifiers: [.command, .control])
+        Divider()
+        Button("磁盘与文件夹") {
+          workspace.showDisks()
+          openWindow(id: "main")
+        }.keyboardShortcut("1")
+        Button("应用卸载") {
+          workspace.selection = .uninstall
+          openWindow(id: "main")
+        }.keyboardShortcut("2")
+        if workspace.isVisible(.caches) {
+          Button("缓存清理") {
+            workspace.selection = .caches
+            openWindow(id: "main")
+          }.keyboardShortcut("3")
+        }
+        if workspace.isVisible(.visibility) {
+          Button("隐藏文件管理") {
+            workspace.selection = .visibility
+            openWindow(id: "main")
+          }.keyboardShortcut("4")
+        }
       }
-      UninstallCommands(workspace: workspace, model: workspace.uninstall)
       CommandGroup(replacing: .appInfo) {
         Button("关于\(title)") {
           NSApp.orderFrontStandardAboutPanel(options: iconOverride.map { [.applicationIcon: $0] } ?? [:])
@@ -59,44 +137,39 @@ struct ManagementApp: App {
           }
           Divider()
         #endif
-        Picker("外观材质", selection: $glassMaterialRaw) {
-          ForEach(GlassMaterial.allCases) { item in
-            Text(item.title).tag(item.rawValue)
-          }
-        }.pickerStyle(.menu)
-        Picker("应用图标", selection: $useClassicIcon) {
-          iconLabel("海湾白帆（默认）", image: NSImage(named: "AppIcon")).tag(false)
-          if let classicIcon { iconLabel("折纸 T", image: classicIcon).tag(true) }
-        }.pickerStyle(.menu)
-        Button("权限指引…") { workspace.showPermissions = true }
+        Button("权限指引…") {
+          openWindow(id: "main")
+          workspace.showPermissions = true
+        }
       }
       CommandMenu("专项工具") {
-        Button("缓存清理") { workspace.selection = .caches }.keyboardShortcut("3")
-        Button("隐藏文件管理") { workspace.selection = .visibility }.keyboardShortcut("4")
-        Divider()
-        Menu("显示附加功能") {
-          ForEach(ToolKind.optionalTools) { kind in
-            Toggle(kind.title, isOn: Binding(
-              get: { workspace.enabledExtras.contains(kind) },
-              set: { workspace.setExtra(kind, visible: $0) }
-            ))
-          }
+        ToolVisibilityItems(workspace: workspace)
+      }
+      CommandMenu("清理选项") {
+        Section("磁盘扫描") {
+          Toggle("扫描时包括受保护的位置", isOn: $includeProtected)
         }
-        ForEach(workspace.visibleTools) { kind in
-          Button(kind.title) { workspace.selection = .tool(kind) }
+        if workspace.mainWindowOpen, let run = workspace.active {
+          DiskMetricPicker(run: run)
         }
-        Divider()
-        Button("添加文件或文件夹…") {
-          workspace.selection = .visibility
-          workspace.visibility.choose()
-        }.keyboardShortcut("o", modifiers: [.command, .option])
+        UninstallOptions(model: workspace.uninstall, reminders: workspace.reminders)
       }
       CommandGroup(replacing: .newItem) {
-        Button("扫描文件夹…") { workspace.choose() }.keyboardShortcut("o")
+        Button("扫描文件夹…") {
+          openWindow(id: "main")
+          workspace.choose()
+        }.keyboardShortcut("o")
+        if workspace.isVisible(.visibility) {
+          Button("添加到隐藏文件管理…") {
+            workspace.selection = .visibility
+            openWindow(id: "main")
+            workspace.visibility.choose()
+          }.keyboardShortcut("o", modifiers: [.command, .option])
+        }
       }
-      CommandMenu("磁盘空间") {
-        Button("磁盘与文件夹") { workspace.showDisks() }.keyboardShortcut("1")
-        Button("刷新当前工具或重扫文件夹") {
+      UninstallCommands(workspace: workspace, model: workspace.uninstall)
+      CommandGroup(after: .toolbar) {
+        Button(workspace.active == nil ? "刷新" : "重新扫描当前文件夹") {
           if case .tool(let kind) = workspace.selection {
             workspace.tools.refresh(kind)
           } else if workspace.selection == .caches {
@@ -108,31 +181,85 @@ struct ManagementApp: App {
             workspace.uninstall.recheck()
           } else if let run = workspace.active, let item = run.page?.folder {
             if item.id == 0 { run.rescan() } else { workspace.start(item.url, rescan: true) }
+          } else {
+            Task { await workspace.refresh() }
           }
-        }.keyboardShortcut("r")
-        Button("重新扫描整个位置") { workspace.active?.rescan() }
-          .keyboardShortcut("r", modifiers: [.command, .shift])
-        Divider()
-        Button("以管理员权限重试受限目录…") { workspace.active?.confirmAdmin = true }
-          .disabled(workspace.active == nil || workspace.active?.busy == true)
-        Button("后退") { workspace.active?.history(previous: true) }.keyboardShortcut("[")
-        Button("前进") { workspace.active?.history(previous: false) }.keyboardShortcut("]")
-        Button("上一级") { workspace.active?.up() }.keyboardShortcut(.upArrow)
-        Button("在访达中显示") {
-          if let item = workspace.active?.target { workspace.active?.reveal(item) }
-        }.keyboardShortcut("f", modifiers: [.command, .shift])
-        Button("加入或移出待清理") {
-          if let item = workspace.active?.target { workspace.active?.toggle(item) }
-        }.keyboardShortcut(.delete)
-        Button("待清理列表") { workspace.active?.showCollector = true }.keyboardShortcut("k")
+        }.keyboardShortcut("r").disabled(!workspace.mainWindowOpen)
+        if workspace.mainWindowOpen, let run = workspace.active {
+          Button("重新扫描整个位置") { run.rescan() }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+          Button("以管理员权限重试受限目录…") { run.confirmAdmin = true }.disabled(run.busy)
+          Divider()
+          Button("后退") { run.history(previous: true) }.keyboardShortcut("[")
+          Button("前进") { run.history(previous: false) }.keyboardShortcut("]")
+          Button("上一级") { run.up() }.keyboardShortcut(.upArrow)
+          Button("在访达中显示") {
+            if let item = run.target { run.reveal(item) }
+          }.keyboardShortcut("f", modifiers: [.command, .shift])
+          Button("加入或移出待清理") {
+            if let item = run.target { run.toggle(item) }
+          }.keyboardShortcut(.delete)
+          Button("待清理列表") { run.showCollector = true }.keyboardShortcut("k")
+        }
       }
     }
   }
 }
 
+private struct DiskMetricPicker: View {
+  @ObservedObject var run: ScanModel
+
+  var body: some View {
+    Picker("统计方式", selection: $run.metric) {
+      ForEach(Metric.allCases, id: \.self) { Text($0.label).tag($0) }
+    }.pickerStyle(.inline).disabled(run.page == nil)
+  }
+}
+
+private struct ToolVisibilityItems: View {
+  @ObservedObject var workspace: Workspace
+
+  var body: some View {
+    Section("在侧边栏显示") {
+      item("缓存清理", .caches)
+      item("隐藏文件管理", .visibility)
+      Divider()
+      ForEach(ToolKind.allCases.filter { !$0.inventory }) { kind in
+        item(kind.title, .tool(kind))
+      }
+      Divider()
+      ForEach(ToolKind.allCases.filter(\.inventory)) { kind in
+        item(kind.title, .tool(kind))
+      }
+    }
+  }
+
+  private func item(_ title: String, _ destination: Destination) -> some View {
+    Toggle(title, isOn: Binding(
+      get: { workspace.isVisible(destination) },
+      set: { workspace.setVisible(destination, $0) }
+    ))
+  }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
   weak var workspace: Workspace?
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  private var placement = AppPlacement.current
+
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    apply(placement)
+  }
+
+  func apply(_ newPlacement: AppPlacement) {
+    placement = newPlacement
+    let policy: NSApplication.ActivationPolicy = placement == .menuBarOnly ? .accessory : .regular
+    if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    !placement.showsMenuBar
+  }
+
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let workspace, workspace.maintenanceInProgress else { return .terminateNow }
     Task { @MainActor in
@@ -140,9 +267,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       sender.reply(toApplicationShouldTerminate: true)
     }
     return .terminateLater
-  }
-  func applicationDidFinishLaunching(_ notification: Notification) {
-    NSApp.setActivationPolicy(.regular)
   }
 }
 
@@ -242,21 +366,6 @@ struct Shell: View {
     .background(TrashPrompt(workspace: workspace, reminders: workspace.reminders))
     .sheet(isPresented: $workspace.showPermissions) { PermissionGuide() }
     .task {
-      workspace.reminders.start(workspace.uninstall)
-      if CommandLine.arguments.contains("--caches") { workspace.selection = .caches }
-      if CommandLine.arguments.contains("--visibility") { workspace.selection = .visibility }
-      if CommandLine.arguments.contains("--uninstall") { workspace.selection = .uninstall }
-      if let i = CommandLine.arguments.firstIndex(of: "--tool"),
-        CommandLine.arguments.indices.contains(i + 1),
-        let kind = ToolKind(rawValue: CommandLine.arguments[i + 1]) {
-        workspace.setExtra(kind, visible: true, remember: false)
-        workspace.selection = .tool(kind)
-      }
-      if let index = CommandLine.arguments.firstIndex(of: "--scan"),
-        CommandLine.arguments.indices.contains(index + 1)
-      {
-        workspace.start(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
-      }
       await workspace.refresh()
       while !Task.isCancelled {
         do { try await Task.sleep(for: .seconds(15)) } catch { return }
@@ -332,27 +441,13 @@ private struct SidebarView: View {
         VStack(alignment: .leading, spacing: 2) {
           navRow("本机概览", symbol: "desktopcomputer", destination: .overview)
 
-          sectionHeader("工具")
-          navRow("磁盘空间", symbol: "chart.pie", destination: .disks)
-          navRow("应用卸载", symbol: "app.dashed", destination: .uninstall)
-          navRow("缓存清理", symbol: "eraser", destination: .caches)
-          navRow("隐藏文件管理", symbol: "eye.slash", destination: .visibility)
-
           HStack {
-            Text("专项清理")
+            Text("工具")
               .font(.system(size: 12, weight: .medium))
               .foregroundStyle(palette.quietText)
             Spacer()
             Menu {
-              Text("显示附加功能")
-              ForEach(ToolKind.optionalTools) { kind in
-                Toggle(
-                  kind.title,
-                  isOn: Binding(
-                    get: { workspace.enabledExtras.contains(kind) },
-                    set: { workspace.setExtra(kind, visible: $0) }
-                  ))
-              }
+              ToolVisibilityItems(workspace: workspace)
             } label: {
               Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
@@ -363,19 +458,36 @@ private struct SidebarView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("专项工具 · 显示附加功能")
+            .accessibilityLabel("自定侧边栏")
+            .help("选择在侧边栏显示的工具")
           }
           .padding(.horizontal, 10)
           .padding(.top, 16)
           .padding(.bottom, 4)
 
-          ForEach(workspace.visibleTools.filter { !$0.inventory }) { kind in
-            navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+          navRow("磁盘空间", symbol: "chart.pie", destination: .disks)
+          navRow("应用卸载", symbol: "app.dashed", destination: .uninstall)
+          if workspace.isVisible(.caches) {
+            navRow("缓存清理", symbol: "eraser", destination: .caches)
+          }
+          if workspace.isVisible(.visibility) {
+            navRow("隐藏文件管理", symbol: "eye.slash", destination: .visibility)
           }
 
-          sectionHeader("系统管理")
-          ForEach([ToolKind.startup, .permissions]) { kind in
-            navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+          let cleanup = workspace.visibleTools.filter { !$0.inventory }
+          if !cleanup.isEmpty {
+            sectionHeader("专项清理")
+            ForEach(cleanup) { kind in
+              navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+            }
+          }
+
+          let management = workspace.visibleTools.filter(\.inventory)
+          if !management.isEmpty {
+            sectionHeader("系统管理")
+            ForEach(management) { kind in
+              navRow(kind.title, symbol: kind.symbol, destination: .tool(kind))
+            }
           }
         }
         .padding(.horizontal, 10)

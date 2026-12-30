@@ -3,19 +3,30 @@ import SwiftUI
 enum Destination: Hashable {
   case overview, disks, uninstall, caches, visibility
   case tool(ToolKind)
+
+  var sidebarKey: String? {
+    switch self {
+    case .caches: return "caches"
+    case .visibility: return "visibility"
+    case .tool(let kind): return kind.rawValue
+    case .overview, .disks, .uninstall: return nil
+    }
+  }
 }
 
 @MainActor
 final class Workspace: ObservableObject {
   @Published var selection: Destination? = .disks
+  @Published var mainWindowOpen = false
   @Published var sidebarVisible = true
   @Published var showPermissions = false
   @Published var volumes: [Volume] = []
+  var startupVolume: Volume? { volumes.first { $0.id == "/" } }
   @Published var scans: [ScanModel] = []
   @Published private(set) var displayedScan: UUID?
-  @Published private(set) var enabledExtras: Set<ToolKind>
+  @Published private var hiddenTools: Set<String>
   private let defaults: UserDefaults
-  private static let extrasKey = "sidebar.enabledExtras"
+  private static let hiddenToolsKey = "sidebar.hiddenTools"
   @Published var favorites: [String] = UserDefaults.standard.stringArray(forKey: "pinnedFolders") ?? []
   let caches = CacheModel()
   let visibility = VisibilityModel()
@@ -29,30 +40,64 @@ final class Workspace: ObservableObject {
   private var incoming: [URL] = []
   private var opening: Task<Void, Never>?
   private var refreshing = false
+  private var handledLaunch = false
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
-    let enabled = defaults.stringArray(forKey: Self.extrasKey) ?? []
-    enabledExtras = Set(ToolKind.optionalTools.filter { enabled.contains($0.rawValue) })
+    hiddenTools = Self.savedHiddenTools(defaults)
+  }
+
+  private static func savedHiddenTools(_ defaults: UserDefaults) -> Set<String> {
+    if let saved = defaults.stringArray(forKey: hiddenToolsKey) { return Set(saved) }
+    // Older versions only stored opt-ins for the four initially hidden tools.
+    let enabled = defaults.stringArray(forKey: "sidebar.enabledExtras") ?? []
+    return Set(ToolKind.optionalTools.map(\.rawValue)).subtracting(enabled)
   }
 
   var visibleTools: [ToolKind] {
-    ToolKind.allCases.filter { !ToolKind.optionalTools.contains($0) || enabledExtras.contains($0) }
+    ToolKind.allCases.filter { isVisible(.tool($0)) }
   }
 
-  func setExtra(_ kind: ToolKind, visible: Bool, remember: Bool = true) {
-    guard ToolKind.optionalTools.contains(kind) else { return }
-    if visible {
-      enabledExtras.insert(kind)
-    } else {
-      if selection == .tool(kind) { showDisks() }
-      enabledExtras.remove(kind)
-    }
+  func isVisible(_ destination: Destination) -> Bool {
+    guard let key = destination.sidebarKey else { return true }
+    return !hiddenTools.contains(key)
+  }
+
+  func setVisible(_ destination: Destination, _ visible: Bool, remember: Bool = true) {
+    guard let key = destination.sidebarKey else { return }
+    if !visible && selection == destination { showDisks() }
+    if visible { hiddenTools.remove(key) } else { hiddenTools.insert(key) }
     if remember {
-      var saved = Set(defaults.stringArray(forKey: Self.extrasKey) ?? [])
-      if visible { saved.insert(kind.rawValue) } else { saved.remove(kind.rawValue) }
-      defaults.set(saved.sorted(), forKey: Self.extrasKey)
+      // A temporary --tool override must not leak into other preference changes.
+      var saved = Self.savedHiddenTools(defaults)
+      if visible { saved.remove(key) } else { saved.insert(key) }
+      defaults.set(saved.sorted(), forKey: Self.hiddenToolsKey)
     }
+  }
+
+  // Only an untargeted first launch may stay in the menu bar without a window.
+  @discardableResult
+  func handleLaunch(_ arguments: [String]) -> Bool {
+    guard !handledLaunch else { return true }
+    handledLaunch = true
+    var destination: Destination?
+    if arguments.contains("--caches") { destination = .caches }
+    if arguments.contains("--visibility") { destination = .visibility }
+    if arguments.contains("--uninstall") { destination = .uninstall }
+    if let i = arguments.firstIndex(of: "--tool"), arguments.indices.contains(i + 1),
+      let kind = ToolKind(rawValue: arguments[i + 1])
+    {
+      destination = .tool(kind)
+    }
+    if let destination {
+      setVisible(destination, true, remember: false)
+      selection = destination
+    }
+    if let i = arguments.firstIndex(of: "--scan"), arguments.indices.contains(i + 1) {
+      start(URL(fileURLWithPath: arguments[i + 1]))
+      return true
+    }
+    return destination != nil || !scans.isEmpty || !incoming.isEmpty
   }
 
   var active: ScanModel? {
@@ -71,11 +116,12 @@ final class Workspace: ObservableObject {
     selection = .disks
   }
 
-  func refresh() async {
+  func refresh(capacityOnly: Bool = false) async {
     guard !refreshing else { return }
     refreshing = true
     defer { refreshing = false }
     volumes = await Task.detached(priority: .utility) { Volume.mounted() }.value
+    guard !capacityOnly else { return }
     await active?.refreshVisibleItems()
     for scan in scans {
       if let latest = volumes.first(where: { $0.id == scan.root.path }) {
