@@ -361,24 +361,39 @@ private struct UninstallConfirmation: View {
   }
 }
 
+struct UninstallOptions: View {
+  @ObservedObject var model: UninstallModel
+  @ObservedObject var reminders: TrashReminders
+
+  var body: some View {
+    Section("应用卸载") {
+      Toggle("保护正在运行的应用", isOn: $model.protectRunning)
+      Toggle("保护 Apple 应用", isOn: $model.protectApple)
+      Toggle("显示受保护的项目", isOn: $model.showProtected)
+    }.disabled(model.busy || model.confirming)
+    Section("智能提醒") {
+      Toggle("从访达移除应用后提醒检查残留", isOn: Binding(
+        get: { reminders.enabled }, set: reminders.setEnabled
+      ))
+    }
+  }
+}
+
 struct UninstallCommands: Commands {
   @ObservedObject var workspace: Workspace
   @ObservedObject var model: UninstallModel
+  @Environment(\.openWindow) private var openWindow
 
   var body: some Commands {
-    CommandMenu("应用卸载") {
-      Button("应用卸载") { workspace.selection = .uninstall }.keyboardShortcut("2")
-      Button("选择应用…") {
+    CommandGroup(after: .newItem) {
+      Button("选择要卸载的应用…") {
         workspace.selection = .uninstall
+        openWindow(id: "main")
         model.choose()
       }.keyboardShortcut("o", modifiers: [.command, .shift]).disabled(model.busy)
-      Button("卸载设置…") {
-        workspace.selection = .uninstall
-        model.showSettings = true
-      }.disabled(model.busy)
     }
     CommandGroup(after: .undoRedo) {
-      if workspace.selection == .uninstall {
+      if workspace.mainWindowOpen && workspace.selection == .uninstall {
         Button("撤销上次卸载") { model.undo() }
           .keyboardShortcut("z").disabled(model.busy || model.undoCount == 0 || model.confirming)
       }
